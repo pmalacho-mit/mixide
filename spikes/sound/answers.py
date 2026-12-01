@@ -62,6 +62,8 @@ def simple(set_id, title, unblind=None):
         cells = []
         for q in qs:
             v = ans.get(q, "-")
+            if isinstance(v, str) and v.startswith("Version") and f"{c['id']}/{v[-1]}" in m.get("meta", {}):
+                v = f"{v} = {m['meta'][f'{c[\"id\"]}/{v[-1]}']}"
             if unblind and isinstance(v, str) and v.startswith("Chord"):
                 meta = m["meta"].get(f"{c['id']}/chord{v.split()[-1]}", {})
                 v = f"{v} = {meta.get('key')} ({', '.join(meta.get('detectors', []))})"
@@ -75,6 +77,7 @@ if __name__ == "__main__":
     simple("beats", "Beats")
     simple("keys", "Keys (unblinded)", unblind=True)
     simple("stems", "Stems")
+    simple("render", "Renderer (unblinded)")
     log = os.path.join(CACHE, "spike01", "sound-log.jsonl")
     print("## Sound check\n")
     for line in open(log):
