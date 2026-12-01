@@ -244,7 +244,9 @@ export interface Source extends Playable {
 
   // ── places in this source ──
   /**
-   * The start of this source's own bar n. Bar 1 is where this source begins.
+   * The start of this source's own bar n. Bar 1 is this source's first real
+   * bar: the first bar line at or after its start (author's decision,
+   * 2026-12-01). Beats before it are a pickup, reached with `start` or seconds().
    * Negative numbers count from the end: bar(-1) is the start of the last bar,
    * so slice(bar(-16)) is the last 16 bars. bar(0) is an error.
    */

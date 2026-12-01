@@ -233,12 +233,14 @@ Settled:
 - Songs are dragged into `songs/` and gitignored.
 - The visualizer is its own browser tab.
 - No TypeScript language-service plugin.
+- Bar 1 is a source's first real bar line, not its start; beats before it are a pickup, and the visualizer shows them as such (author, 2026-12-01). Knock-on details in `docs/questions.md`.
+- Stems are written once per song as files in a local cache folder and reused (author, 2026-12-01).
+- The extension targets Node 22, the editor's own runtime (author, 2026-12-01; see `docs/results/01-editor.md`).
 
 Open, to be settled by evidence or by asking the author:
 
 - Signalsmith or Rubber Band as the default stretcher (brief 01, by listening).
 - Which key detector, and whether Essentia installs on arm64.
-- Whether `bar(1)` of a slice that starts mid-bar should be the slice's start (current rule) or the first real bar line.
 - Whether a `"jump"` keyframe exactly at a source's start and the implicit neutral keyframe need an explicit ordering rule.
 - How `preview()` should offer "in context" playback.
 - Whether the mix as a whole needs an exported audio file, or only playback.
