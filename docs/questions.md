@@ -14,3 +14,25 @@ The author decided that bar 1 is a source's first real bar line, not its start (
 
 **c. Does the rule apply to slices that start mid-bar?** (This was the spec's open question.)
 *Proposal:* yes, the same rule everywhere. A slice's bar 1 is the first bar line at or after the slice's start; the part before it is that slice's pickup. A slice cut on a bar line, which is the usual case, is unaffected.
+
+## 2. startAt() places a layer's first sample, not its bar 1 (2026-12-01)
+
+`api.ts` says a layer starts "at a Marker in another layer", and the core does exactly that: the layer's `start` goes at the marker. The examples write `har.startAt(sunOutro.start)` meaning "harbour's bar 1 on the first beat of sunrise's outro". With real songs a Track's start is the file's first sample, and bar 1 comes later: on all 11 analysed songs, by 13 ms to 1.44 s (4 of them have 2 or 3 pickup beats). So harbour's bar 1 lands late by its lead-in, out of phase. The examples only line up today because their synthetic stand-in songs begin on bar 1.
+*Proposal:* let startAt() say which point of the layer to align: `har.startAt(sunOutro.start, har.bar(1))`, "put my bar 1 there" (the part before it then sounds before the marker; refused if that would be before the mix starts). The alternative needs no API change but every example changes: slice first, `harbour.slice(harbour.bar(1))`. Either way api.ts, checks.ts and the examples need the author.
+
+## 3. Keyframes for a repeated piece's effects, after repeat() (2026-12-01)
+
+`repeat()` returns `this`, so `piece.effects({ v: "reverb" }).repeat(4).v.mix(0.5)` type-checks. But each repetition plays the piece exactly as it was, effects included (their tails stop at the piece's end), so a keyframe placed on the repeat has no single meaning: the repetition it falls in, or all of them?
+*Implemented:* a positioned error ("the effect "v" belongs to the piece that was repeated: set its keyframes before repeat(), or add a new effect after it"). gain() and pitch() after repeat() are the repeat's own controls, over the whole: gain on the sum, pitch added into every repetition.
+*Proposal:* keep the error. If the types should refuse it too, repeat() would return the type without the earlier effects' handles (an api.ts change).
+
+## 4. A delay's time in beats under a tempo ramp (2026-12-01)
+
+`api.ts`: on a Source a delay's time "may be in that source's own beats, and then follows its tempo". `resolved.ts` has one number of seconds (`settings.time`). The core converts at the tempo where the clip (or repetition) starts, so under a ramp the delay does not follow.
+*Proposal:* `settings.time` becomes a Curve in seconds, or the renderer gets the time in beats and converts through the clip's `tempo` samples.
+
+## 5. NodeJSON's `name` and preview()'s own `name` (2026-12-01)
+
+`resolved.ts`: `NodeJSON.name` is the variable a node was assigned to, and kind-specific fields keep their `api.ts` names, preview's `name` among them. For a preview node the two collide.
+*Implemented:* on preview nodes `name` is the preview's name and the variable goes in `variable`.
+*Proposal:* call the variable `variable` on every node.

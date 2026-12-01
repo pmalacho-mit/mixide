@@ -143,7 +143,9 @@ export function setCode(name, songs, overlapBars = 32) {
     L.push(...lines, "");
   });
   L.push("export default parallel(");
-  songs.forEach((s, i) => L.push(i === 0 ? `  ${ids[i]}Deck,` : `  ${ids[i]}Deck.startAt(${ids[i - 1]}Out.start),`));
+  // startAt() puts a layer's first sample on the marker, so each incoming song is cut at its bar 1
+  // (its first real bar line) first; otherwise its lead-in would make it late.
+  songs.forEach((s, i) => L.push(i === 0 ? `  ${ids[i]}Deck,` : `  ${ids[i]}Deck.slice(${ids[i]}In.start).startAt(${ids[i - 1]}Out.start),`));
   L.push(");");
   return L.join("\n") + "\n";
 }

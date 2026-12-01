@@ -190,7 +190,9 @@ async function runMix(file: string): Promise<any> {
   if (!abs || !existsSync(abs)) return { ok: false, file, error: { severity: "error", message: `no such mix file: ${file}` }, diagnostics: [] };
   const cli = join(ROOT, "packages/engine/src/cli.ts");
   if (!existsSync(cli)) return { ok: false, file, error: { severity: "error", message: "the core is not built yet (packages/engine/src/cli.ts is missing)", code: "no-core" }, diagnostics: [] };
-  const r = await run(process.execPath, [cli, "eval", file], { label: `run ${file}`, timeoutMs: 20000 });
+  // examples/ only declare their songs (`declare const x: Track<…>`); eval stands in synthetic ones.
+  const args = [cli, "eval", ...(file.startsWith("examples/") ? ["--synthetic"] : []), file];
+  const r = await run(process.execPath, args, { label: `run ${file}`, timeoutMs: 20000 });
   let result: any;
   try {
     result = JSON.parse(r.stdout);

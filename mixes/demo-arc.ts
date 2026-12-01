@@ -55,7 +55,7 @@ const allMyFriendsDeck = allMyFriends
 
 export default parallel(
   silentTreatmentDeck,
-  fireballDeck.startAt(silentTreatmentOut.start),
-  fuckThePainAwayDeck.startAt(fireballOut.start),
-  allMyFriendsDeck.startAt(fuckThePainAwayOut.start),
+  fireballDeck.slice(fireballIn.start).startAt(silentTreatmentOut.start),
+  fuckThePainAwayDeck.slice(fuckThePainAwayIn.start).startAt(fireballOut.start),
+  allMyFriendsDeck.slice(allMyFriendsIn.start).startAt(fuckThePainAwayOut.start),
 );
