@@ -16,6 +16,7 @@ const view = new View({ t0: -2, spp: 0.1 });
 let run = null, exp = null, lanes = [], source = "", lineNodes = new Map(), byId = new Map();
 let sel = null, hover = null, cursor = 0, renderUrl = null, renderKey = null, hitLines = new Set();
 const songInfo = new Map(), songVar = new Map();
+const notes = [];   // listening notes on the mix: { t, lane, ref, text }
 
 const ws = FIXTURE ? null : connect((m) => {
   showJob(m);
@@ -320,6 +321,7 @@ view.attach(tl, {
     if (lane && !lane.bus) select({ lane: lane.id, node: lane.id });
     else if (lane?.bus) select({ node: lane.bus.nodeId });
     if (e.detail === 2) play(t);
+    if (e.shiftKey && lane && !lane.bus) addNote(t, lane);
     if (hover?.ref && (e.metaKey || e.altKey)) { navigator.clipboard?.writeText(hover.ref); toast(`Copied ${hover.ref}`); }
     draw();
   },
@@ -399,9 +401,13 @@ function highlightLine(no) {
 }
 
 // ── below the timeline: bookmarks, unplayed nodes, diagnostics ──────────────
+let lastDiags = [];
 function renderBelow(diags = []) {
+  lastDiags = diags;
   const el = document.getElementById("below");
   let html = "";
+  html += `<div class="row"><h3>Listening notes</h3><span class="muted" style="font-size:12px">${notes.length ? "" : "<kbd>⇧</kbd>-click a lane, or press <kbd>N</kbd> while it plays, to note something; then copy a revision request for your language model."}</span>${notes.length ? '<button id="copyReq" class="primary" style="padding:2px 10px">Copy revision request</button>' : ""}</div>`;
+  html += notes.map((n, i) => `<div class="row" style="gap:6px"><span class="mono muted">${fmtTime(n.t)}</span>${n.ref ? `<code style="color:var(--accent-2)">${esc(n.ref)}</code>` : ""}<input class="note-in" data-i="${i}" type="text" value="${esc(n.text)}" placeholder="what is wrong, or what you want here" style="flex:1;min-width:200px"><button class="ghost" data-del-note="${i}">✕</button></div>`).join("");
   for (const d of diags) html += `<div class="diag ${d.severity}">${esc(d.message)}${d.loc ? ` <span class="loc mono" style="cursor:pointer;text-decoration:underline" data-line="${d.loc.line}" data-col="${d.loc.col}" data-file="${esc(d.loc.file)}">${d.loc.line}:${d.loc.col}</span>` : ""}</div>`;
   if (run?.previews?.length) html += `<div class="row"><h3>Bookmarks</h3>${run.previews.map((p, i) => `<span class="chip" data-preview="${i}">▶ ${esc(p.name)}</span>`).join("")}</div>`;
   if (run) {
@@ -414,6 +420,9 @@ function renderBelow(diags = []) {
   for (const s of el.querySelectorAll(".loc")) s.onclick = () => reveal({ file: s.dataset.file, line: +s.dataset.line, col: +s.dataset.col });
   for (const s of el.querySelectorAll("[data-preview]")) s.onclick = () => playPreview(run.previews[+s.dataset.preview]);
   for (const s of el.querySelectorAll("[data-node]")) s.onclick = () => playNode(+s.dataset.node);
+  for (const inp of el.querySelectorAll(".note-in")) inp.oninput = () => (notes[+inp.dataset.i].text = inp.value);
+  for (const b of el.querySelectorAll("[data-del-note]")) b.onclick = () => { notes.splice(+b.dataset.delNote, 1); renderBelow(lastDiags); };
+  el.querySelector("#copyReq")?.addEventListener("click", () => { navigator.clipboard?.writeText(revisionRequest()); toast("Copied the revision request."); });
 }
 
 // ── playing ─────────────────────────────────────────────────────────────────
@@ -452,7 +461,34 @@ document.getElementById("fit").onclick = () => exp && view.fit(-1, exp.timeline.
 document.addEventListener("keydown", (e) => {
   if (e.target.matches("input, select, textarea")) return;
   if (e.code === "Space") { e.preventDefault(); player.playing ? player.stop() : play(cursor); }
+  if ((e.key === "n" || e.key === "N") && exp) {
+    const t = player.playing ? player.pos() : cursor;
+    const lane = (hover?.lane && !hover.lane.bus ? hover.lane : null) ?? lanes.find((l) => !l.bus && l.clips.some((c) => t >= c.start && t <= c.end));
+    addNote(t, lane);
+  }
 });
+
+async function addNote(t, lane) {
+  let ref = null;
+  const pl = lane ? placeIn(lane, t) : null;
+  if (pl) {
+    const info = await songInfo.get(pl.clip.song);
+    let bar = null;
+    if (info) for (let i = 0; i < info.barTimes.length; i++) if (info.barTimes[i] <= pl.songT + 1e-3) bar = i + 1;
+    ref = bar ? `${songVar.get(pl.clip.song)}.bar(${bar})` : `${songVar.get(pl.clip.song)}.start`;
+  }
+  notes.push({ t, lane: lane?.label ?? null, ref, text: "" });
+  notes.sort((a, b) => a.t - b.t);
+  renderBelow(lastDiags);
+  document.querySelector(`.note-in[data-i="${notes.findIndex((n) => n.text === "" && n.t === t)}"]`)?.focus();
+}
+
+function revisionRequest() {
+  const L = [`Revise \`${run.file}\` (${exp.name === "default" ? "the default export" : `export \`${exp.name}\``}). I listened to it in the Mirror; at each place below, the time is in the mix and the reference is the song's own bar.`, ""];
+  for (const n of notes) L.push(`- At ${fmtTime(n.t)}${n.lane ? ` in \`${n.lane}\`` : ""}${n.ref ? ` (\`${n.ref}\`)` : ""}: ${n.text.trim() || "(no note)"}`);
+  L.push("", "Keep everything else as it is. Follow `packages/core/src/api.ts`; place changes by bars and markers.");
+  return L.join("\n");
+}
 window.addEventListener("resize", draw);
 function setStatus(html) { document.getElementById("status").innerHTML = html; }
 

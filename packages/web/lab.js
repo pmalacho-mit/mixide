@@ -495,7 +495,7 @@ async function main() {
   // drag on the alignment view: slide B against A, a bar at a time; click: quick listen from there
   const align = document.getElementById("align");
   let drag = null;
-  align.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, bBar: st.bBar, aBar: st.aBar, moved: false, y: e.offsetY }; align.setPointerCapture(e.pointerId); });
+  align.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, bBar: st.bBar, aBar: st.aBar, moved: false, y: e.offsetY }; try { align.setPointerCapture(e.pointerId); } catch {} });
   align.addEventListener("pointermove", (e) => {
     if (!drag) return;
     const w = align.getBoundingClientRect().width, G = geometry(w);

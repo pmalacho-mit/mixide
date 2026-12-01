@@ -361,6 +361,9 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
 }
 
 export function serve(port = Number(process.env.MIXIDE_ENGINE_PORT ?? process.env.MIXIDE_PORT ?? 4747)) {
+  // One long-lived process (spec section 8): a bad request or a child's odd output must not end it.
+  process.on("uncaughtException", (e) => console.error(`[${new Date().toISOString()}] uncaught: ${e?.stack ?? e}`));
+  process.on("unhandledRejection", (e: any) => console.error(`[${new Date().toISOString()}] unhandled: ${e?.stack ?? e}`));
   const server = createServer((req, res) => {
     handle(req, res).catch((e) => {
       console.error(e);

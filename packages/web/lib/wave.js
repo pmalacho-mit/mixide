@@ -135,7 +135,7 @@ export class View {
       }
     }, { passive: false });
     let down = null;
-    el.addEventListener("pointerdown", (e) => { down = { x: e.clientX, t0: this.t0, moved: false }; el.setPointerCapture(e.pointerId); });
+    el.addEventListener("pointerdown", (e) => { down = { x: e.clientX, t0: this.t0, moved: false }; try { el.setPointerCapture(e.pointerId); } catch {} });
     el.addEventListener("pointermove", (e) => {
       const rect = el.getBoundingClientRect();
       onHover?.(this.t(e.clientX - rect.left), e);
