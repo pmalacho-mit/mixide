@@ -162,7 +162,7 @@ function draw() {
     drawRoll();
     const t = cur.cursor ?? 0, b = barAt(t);
     const pos = document.getElementById("pos");
-    if (pos) pos.textContent = `${fmtTime(t)}  ·  ${b.pickup ? "pickup" : `bar ${b.bar}.${b.beat}`}`;
+    if (pos) pos.textContent = `${fmtTime(t)}  ·  ${b.pickup ? (cur.a.grid.bar1 > 0 ? "pickup" : "before bar 1") : `bar ${b.bar}.${b.beat}`}`;
   });
 }
 
