@@ -1,0 +1,3 @@
+{ "compilerOptions": { "target": "es2022", "module": "nodenext", "moduleResolution": "nodenext", "strict": true,
+  "allowArbitraryExtensions": true, "allowImportingTsExtensions": true, "noEmit": true, "skipLibCheck": true },
+  "include": ["src", "songs"] }

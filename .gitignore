@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.vsix
+
+# Songs are dragged into songs/ and never committed. The typed declarations
+# generated beside them (*.d.mp3.ts) are covered by the same rule.
+/songs/*
+!/songs/.gitkeep
+
+# Local cache, if MIXIDE_CACHE is not set to somewhere outside the repository.
+.mixide/

@@ -1,0 +1,11 @@
+{
+  "name": "mixide",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc -p ."
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0"
+  }
+}

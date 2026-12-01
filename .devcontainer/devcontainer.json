@@ -1,0 +1,36 @@
+{
+  "name": "mixide",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "24" },
+    "ghcr.io/devcontainers/features/python:1": { "version": "3.12" }
+  },
+  "customizations": {
+    "desolate": { "cpus": 4, "memory": "8g", "disk": "60g" },
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code",
+        "esbenp.prettier-vscode",
+        "ms-python.python",
+        "detachhead.basedpyright"
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "editor.tabSize": 2,
+        "[typescript]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+        "[json]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+        "[python]": { "editor.tabSize": 4 },
+        "python.defaultInterpreterPath": "/home/vscode/.cache/mixide/venv/bin/python",
+        "files.watcherExclude": { "**/songs/**": true, "**/node_modules/**": true }
+      }
+    }
+  },
+  "mounts": ["source=mixide-cache,target=/home/vscode/.cache,type=volume"],
+  "containerEnv": {
+    "MIXIDE_CACHE": "/home/vscode/.cache/mixide",
+    "MIXIDE_PORT": "4747",
+    "HF_HOME": "/home/vscode/.cache/huggingface",
+    "TORCH_HOME": "/home/vscode/.cache/torch"
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh"
+}
