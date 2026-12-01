@@ -18,7 +18,8 @@ const CACHE = process.env.MIXIDE_CACHE ?? join(process.env.HOME ?? "/tmp", ".cac
 const ANALYSIS = join(CACHE, "analysis");
 const RENDERS = join(CACHE, "render", "out");
 const RUNS = join(CACHE, "runs");
-const PY = join(CACHE, "venv/bin/python");
+// The Python environment: $MIXIDE_PYTHON, else the cache's venv, else the default cache's venv (a test cache has none).
+const PY = [process.env.MIXIDE_PYTHON, join(CACHE, "venv/bin/python"), join(process.env.HOME ?? "", ".cache/mixide/venv/bin/python")].find((p) => p && existsSync(p)) ?? "python3";
 const MIX_DIRS = ["mixes", "examples"];
 mkdirSync(RENDERS, { recursive: true });
 mkdirSync(RUNS, { recursive: true });
@@ -117,6 +118,7 @@ function run(cmd: string, args: string[], opts: { label: string; timeoutMs?: num
       }
     });
     child.stderr.on("data", (d: Buffer) => { stderr += d.toString(); });
+    child.on("error", (e) => { stderr += `could not start ${cmd}: ${e.message}`; });   // then "close" fires with code -2 or null
     child.on("close", (code) => {
       if (timer) clearTimeout(timer);
       const ms = Date.now() - t0;
