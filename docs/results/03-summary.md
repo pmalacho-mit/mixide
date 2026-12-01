@@ -51,7 +51,7 @@ Open `mixes/demo-blend.ts`.
 
 - **Listen.** The panel plays in 4-second chunks queued back to back; listen for gaps or clicks at chunk boundaries. I can only show that the audio clock runs.
 - **Question 6** in `docs/questions.md`: should the editor's panel be where sound plays by default? It is now.
-- **Update when convenient.** The build in your editor is from 16:26. Since then, one fix: a run that changes nothing that plays (for example after an engine restart) no longer restarts playback. To install it: `npm run install:vscode`, then reload the window.
+- **Reload when convenient.** Your editor is running the build installed at 16:26. One fix since: a run that changes nothing that plays (for example after an engine restart) no longer restarts playback. That build is installed too and takes effect at the next window reload (Developer: Reload Window). To install a newer one later: `npm run install:vscode`, then reload.
 - **Not checked by a person yet:** whether a mouse click on a gutter button plays (headless Chromium could only run its command).
 
 ## Not done
