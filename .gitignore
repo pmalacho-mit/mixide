@@ -12,3 +12,7 @@ dist/
 
 # Scratch transitions written by the Lab page before you save one as a mix.
 mixes/.lab/
+
+# The extension's build output (npm run build:vscode) and rendered WAVs (MixIDE: Render to WAV).
+packages/vscode/out/
+renders/

@@ -1,0 +1,97 @@
+body {
+  padding: 4px 10px 6px;
+  margin: 0;
+  color: var(--vscode-foreground);
+  background: var(--vscode-panel-background, var(--vscode-editor-background));
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
+  user-select: none;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-height: 26px;
+}
+button {
+  background: var(--vscode-button-secondaryBackground, #3a3d41);
+  color: var(--vscode-button-secondaryForeground, #fff);
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 3px;
+  min-width: 28px;
+  height: 22px;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0 6px;
+}
+button:hover {
+  background: var(--vscode-button-secondaryHoverBackground, #45494e);
+}
+button.on {
+  background: var(--vscode-button-background, #0e639c);
+  color: var(--vscode-button-foreground, #fff);
+}
+#play {
+  background: var(--vscode-button-background, #0e639c);
+  color: var(--vscode-button-foreground, #fff);
+}
+#time {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-variant-numeric: tabular-nums;
+  min-width: 110px;
+}
+#title {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 50%;
+}
+#sub,
+#status {
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#status.bad {
+  color: var(--vscode-errorForeground, #f48771);
+  white-space: normal;
+}
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 48px;
+  margin-top: 4px;
+}
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: pointer;
+  border-radius: 3px;
+  background: var(--vscode-editor-background);
+}
+#gate {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--vscode-editor-background) 80%, transparent);
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px dashed var(--vscode-focusBorder);
+  border-radius: 3px;
+}
+#gate[hidden] {
+  display: none;
+}
+.empty {
+  color: var(--vscode-descriptionForeground);
+}

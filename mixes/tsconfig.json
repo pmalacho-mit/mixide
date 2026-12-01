@@ -1,0 +1,7 @@
+{
+  // Mix files: checked with the repository's options (allowArbitraryExtensions makes song imports
+  // typed through songs/*.d.<ext>.ts). Not part of `npm run check`: the songs are the author's own
+  // files and absent from a fresh clone. Run `npm run check:mixes` locally.
+  "extends": "../tsconfig.json",
+  "include": ["./**/*.ts"]
+}

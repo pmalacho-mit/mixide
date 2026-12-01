@@ -1,0 +1,83 @@
+{
+  "name": "mixide",
+  "publisher": "mixide",
+  "displayName": "MixIDE",
+  "description": "Hear, see and adjust TypeScript DJ mixes from the editor: play buttons, resolved times and tempos beside the calls, diagnostics, and a player in the editor.",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.116.0"
+  },
+  "categories": ["Other"],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onLanguage:typescript",
+    "workspaceContains:packages/core/src/api.ts"
+  ],
+  "contributes": {
+    "commands": [
+      { "command": "mixide.play", "title": "Play", "category": "MixIDE", "icon": "$(play)" },
+      { "command": "mixide.playFromCursor", "title": "Play from Here", "category": "MixIDE", "icon": "$(debug-continue)" },
+      { "command": "mixide.stop", "title": "Stop", "category": "MixIDE", "icon": "$(debug-stop)" },
+      { "command": "mixide.togglePause", "title": "Pause or Resume", "category": "MixIDE" },
+      { "command": "mixide.renderWav", "title": "Render to WAV", "category": "MixIDE" },
+      { "command": "mixide.openVisualizer", "title": "Open in Visualizer", "category": "MixIDE", "icon": "$(graph)" },
+      { "command": "mixide.rescanSongs", "title": "Rescan Songs (analyse new files in songs/)", "category": "MixIDE" },
+      { "command": "mixide.restartEngine", "title": "Restart the Engine", "category": "MixIDE" },
+      { "command": "mixide.showLog", "title": "Show Log", "category": "MixIDE" },
+      { "command": "mixide.nudgeUp", "title": "Nudge Number Up", "category": "MixIDE" },
+      { "command": "mixide.nudgeDown", "title": "Nudge Number Down", "category": "MixIDE" },
+      { "command": "mixide.nudgeUpBig", "title": "Nudge Number Up (big step)", "category": "MixIDE" },
+      { "command": "mixide.nudgeDownBig", "title": "Nudge Number Down (big step)", "category": "MixIDE" }
+    ],
+    "menus": {
+      "editor/title": [
+        { "command": "mixide.play", "when": "mixide.mixFile", "group": "navigation@1" },
+        { "command": "mixide.stop", "when": "mixide.mixFile && mixide.playing", "group": "navigation@2" },
+        { "command": "mixide.openVisualizer", "when": "mixide.mixFile", "group": "navigation@3" }
+      ],
+      "commandPalette": [
+        { "command": "mixide.nudgeUp", "when": "editorTextFocus" },
+        { "command": "mixide.nudgeDown", "when": "editorTextFocus" },
+        { "command": "mixide.nudgeUpBig", "when": "editorTextFocus" },
+        { "command": "mixide.nudgeDownBig", "when": "editorTextFocus" }
+      ]
+    },
+    "keybindings": [
+      { "command": "mixide.playFromCursor", "key": "alt+enter", "when": "editorTextFocus && mixide.mixFile" },
+      { "command": "mixide.togglePause", "key": "alt+space", "when": "mixide.mixFile || focusedView == mixide.player" },
+      { "command": "mixide.stop", "key": "alt+escape", "when": "mixide.playing" },
+      { "command": "mixide.nudgeUp", "key": "ctrl+alt+up", "when": "editorTextFocus && mixide.mixFile" },
+      { "command": "mixide.nudgeDown", "key": "ctrl+alt+down", "when": "editorTextFocus && mixide.mixFile" },
+      { "command": "mixide.nudgeUpBig", "key": "ctrl+alt+shift+up", "when": "editorTextFocus && mixide.mixFile" },
+      { "command": "mixide.nudgeDownBig", "key": "ctrl+alt+shift+down", "when": "editorTextFocus && mixide.mixFile" }
+    ],
+    "viewsContainers": {
+      "panel": [
+        { "id": "mixide", "title": "MixIDE", "icon": "$(play-circle)" }
+      ]
+    },
+    "views": {
+      "mixide": [
+        { "type": "webview", "id": "mixide.player", "name": "Player" }
+      ]
+    },
+    "configuration": {
+      "title": "MixIDE",
+      "properties": {
+        "mixide.engine.url": { "type": "string", "default": "", "description": "Attach to the engine at this URL (e.g. http://127.0.0.1:4747) instead of finding or starting one." },
+        "mixide.engine.autoStart": { "type": "boolean", "default": true, "description": "Start the engine when none is running for this repository. It runs detached and survives editor reloads; its log is $MIXIDE_CACHE/engine.log." },
+        "mixide.playIn": { "type": "string", "enum": ["editor", "visualizer"], "default": "editor", "enumDescriptions": ["The MixIDE player panel in the editor.", "The visualizer tab (the Mirror page), which must be open with sound enabled."], "description": "Where sound plays." },
+        "mixide.preRoll": { "type": "number", "default": 4, "minimum": 0, "description": "Seconds of lead-in when playing from a point (a keyframe, a marker, the cursor)." },
+        "mixide.followSaves": { "type": "boolean", "default": true, "description": "While something plays, render it again after each save and carry on from the same place." },
+        "mixide.hints.markers": { "type": "boolean", "default": true, "description": "Show where markers fall in their song: bar(73) → 2:33.4." },
+        "mixide.hints.calls": { "type": "boolean", "default": true, "description": "Show where calls land in the mix, lengths, tempo stretch and keys." },
+        "mixide.hints.imports": { "type": "boolean", "default": true, "description": "Show each song's BPM, key and length at its import." },
+        "mixide.lenses.variables": { "type": "boolean", "default": true, "description": "Put a play button on every named source, not only on exports and previews." },
+        "mixide.cursorFollows": { "type": "boolean", "default": true, "description": "Select in the visualizer what was made at the cursor." },
+        "mixide.playheadInCode": { "type": "boolean", "default": true, "description": "While playing, highlight the code that is sounding." }
+      }
+    }
+  }
+}

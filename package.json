@@ -4,13 +4,21 @@
   "type": "module",
   "scripts": {
     "check": "tsc -p .",
-    "test": "node --test \"packages/core/test/*.test.ts\" \"packages/engine/test/*.test.ts\"",
+    "check:mixes": "tsc -p mixes",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"packages/core/test/*.test.ts\" \"packages/engine/test/*.test.ts\" \"packages/vscode/test/*.test.ts\"",
     "serve": "node packages/engine/src/cli.ts serve",
     "test:web": "node packages/web/test/smoke.mjs",
-    "test:py": "PYTHONPATH=packages/render $MIXIDE_CACHE/venv/bin/python -m pytest -q packages/render/tests && PYTHONPATH=packages/worker $MIXIDE_CACHE/venv/bin/python -m pytest -q packages/worker/tests -m 'not slow'"
+    "test:py": "PYTHONPATH=packages/render $MIXIDE_CACHE/venv/bin/python -m pytest -q packages/render/tests && PYTHONPATH=packages/worker $MIXIDE_CACHE/venv/bin/python -m pytest -q packages/worker/tests -m 'not slow'",
+    "build:vscode": "esbuild packages/vscode/src/extension.ts --bundle --platform=node --format=cjs --target=node22 --external:vscode --outfile=packages/vscode/out/extension.js --sourcemap --log-level=warning",
+    "package:vscode": "npm run build:vscode && mkdir -p dist && cd packages/vscode && vsce package --no-dependencies --allow-missing-repository --skip-license --out ../../dist/mixide.vsix",
+    "install:vscode": "npm run package:vscode && /opt/desolate/editor/bin/codium-server --extensions-dir /desolate/editor-data/extensions --install-extension dist/mixide.vsix --force",
+    "test:vscode": "node packages/vscode/test/e2e/run.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
+    "@types/vscode": "^1.116.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
     "typescript": "^5.9.0"
   }
 }
