@@ -20,7 +20,8 @@ const notes = [];   // listening notes on the mix: { t, lane, ref, text }
 
 const ws = FIXTURE ? null : connect((m) => {
   showJob(m);
-  if (m.type === "run" && m.file === current()) accept(m.result);
+  // every run (including one caused by a save) comes with a fresh read of the source text
+  if (m.type === "run" && m.file === current()) api.source(m.file).then((src) => { source = src; accept(m.result); });
   if (m.type === "mixes-changed") listFiles(false);
 });
 const current = () => document.getElementById("file").value;
@@ -40,7 +41,6 @@ async function open(file) {
   history.replaceState(null, "", `?file=${encodeURIComponent(file)}`);
   setStatus("Running…");
   ws.send({ type: "subscribe", file });     // the engine answers with a run, and again on every save
-  source = await api.source(file);
 }
 
 function accept(result) {
