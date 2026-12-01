@@ -278,7 +278,7 @@ function renderGrid() {
     const g2 = cur.a.grid, i = g2.barStarts[0] + d;
     if (i < 0 || i >= g2.beats.length) return;
     setOverride({ firstDownbeat: +g2.beats[i].toFixed(4) });
-    toast(`Bar 1 override saved (${fmtTime(g2.beats[i])}). Re-analyse to apply it.`);
+    toast(`Saved: bar 1 should be at ${fmtTime(g2.beats[i])}. Not applied yet: the worker reads only cue names from the overrides so far.`, { ms: 7000 });
   };
   document.getElementById("b1early").onclick = () => shift(-1);
   document.getElementById("b1late").onclick = () => shift(1);
