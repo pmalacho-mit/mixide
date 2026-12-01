@@ -18,7 +18,7 @@ import allMyFriends from "../songs/05 All My Friends.m4a";
 const silentTreatmentOut = silentTreatment.slice(silentTreatment.bar(-32));
 const silentTreatmentDeck = silentTreatment
   .gain(0, silentTreatmentOut.bar(17))
-  .gain(-60, silentTreatmentOut.end, "smooth");      // TODO: transition out
+  .gain(-60, silentTreatmentOut.end, "smooth"); // TODO: transition out
 
 // 2. 03 Fireball (feat. John Ryan)
 const fireballIn = fireball.slice(fireball.bar(1), fireball.bar(33));
@@ -28,34 +28,50 @@ const fireballDeck = fireball
   .tempo(114, fireballIn.end)
   .tempo(123, fireball.bar(49), "linear")
   .gain(-60, fireballIn.start)
-  .gain(0, fireballIn.bar(17), "smooth")      // TODO: transition in
+  .gain(0, fireballIn.bar(17), "smooth") // TODO: transition in
   .gain(0, fireballOut.bar(17))
-  .gain(-60, fireballOut.end, "smooth");      // TODO: transition out
+  .gain(-60, fireballOut.end, "smooth"); // TODO: transition out
 
 // 3. 1-01 Fuck the Pain Away
-const fuckThePainAwayIn = fuckThePainAway.slice(fuckThePainAway.bar(1), fuckThePainAway.bar(33));
+const fuckThePainAwayIn = fuckThePainAway.slice(
+  fuckThePainAway.bar(1),
+  fuckThePainAway.bar(33),
+);
+
+const _ = fuckThePainAway
+  .slice(fuckThePainAway.bar(1), fuckThePainAway.bar(33))
+  .tempo(10, fuckThePainAway.start)
+  .tempo(130, fuckThePainAway.bar(2), "smooth")
+  .pitch(-36, fuckThePainAway.start)
+  .pitch(0, fuckThePainAway.bar(2), "smooth");
+
 const fuckThePainAwayOut = fuckThePainAway.slice(fuckThePainAway.bar(-32));
 const fuckThePainAwayDeck = fuckThePainAway
   .tempo(123, fuckThePainAwayIn.start)
   .tempo(123, fuckThePainAwayIn.end)
   .tempo(131.46, fuckThePainAway.bar(49), "linear")
   .gain(-60, fuckThePainAwayIn.start)
-  .gain(0, fuckThePainAwayIn.bar(17), "smooth")      // TODO: transition in
+  .gain(0, fuckThePainAwayIn.bar(17), "smooth") // TODO: transition in
   .gain(0, fuckThePainAwayOut.bar(17))
-  .gain(-60, fuckThePainAwayOut.end, "smooth");      // TODO: transition out
+  .gain(-60, fuckThePainAwayOut.end, "smooth"); // TODO: transition out
 
 // 4. 05 All My Friends
-const allMyFriendsIn = allMyFriends.slice(allMyFriends.bar(1), allMyFriends.bar(33));
+const allMyFriendsIn = allMyFriends.slice(
+  allMyFriends.bar(1),
+  allMyFriends.bar(33),
+);
 const allMyFriendsDeck = allMyFriends
   .tempo(131.46, allMyFriendsIn.start)
   .tempo(131.46, allMyFriendsIn.end)
   .tempo(142.55, allMyFriends.bar(49), "linear")
   .gain(-60, allMyFriendsIn.start)
-  .gain(0, allMyFriendsIn.bar(17), "smooth");      // TODO: transition in
+  .gain(0, allMyFriendsIn.bar(17), "smooth"); // TODO: transition in
 
 export default parallel(
   silentTreatmentDeck,
   fireballDeck.slice(fireballIn.start).startAt(silentTreatmentOut.start),
   fuckThePainAwayDeck.slice(fuckThePainAwayIn.start).startAt(fireballOut.start),
-  allMyFriendsDeck.slice(allMyFriendsIn.start).startAt(fuckThePainAwayOut.start),
-);
+  allMyFriendsDeck
+    .slice(allMyFriendsIn.start)
+    .startAt(fuckThePainAwayOut.start),
+).preview("hi", silentTreatmentDeck.bar(1), silentTreatment.bar(2));
