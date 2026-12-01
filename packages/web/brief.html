@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brief · MixIDE</title>
+<link rel="stylesheet" href="/lib/ui.css">
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 480px; gap: 14px; padding: 14px 16px 40px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .goal textarea { width: 100%; min-height: 76px; font: 14px/1.5 system-ui; background: var(--panel-2); color: var(--fg); border: 1px solid var(--line-2); border-radius: 8px; padding: 10px; resize: vertical; }
+  .lane { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .lane header { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .lane header b { font-weight: 600; }
+  .lane canvas { width: 100%; height: 92px; cursor: crosshair; display: block; }
+  .pins { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px 8px; }
+  .pin { display: grid; grid-template-columns: auto auto 1fr auto; gap: 8px; align-items: center; }
+  .pin code { color: var(--accent-2); white-space: nowrap; }
+  .pin input { width: 100%; }
+  .prompt { position: sticky; top: 62px; display: flex; flex-direction: column; gap: 8px; }
+  #prompt { max-height: calc(100vh - 200px); white-space: pre-wrap; font: 12.5px/1.55 var(--mono); }
+  .add { display: flex; gap: 8px; align-items: center; }
+  .hint { font-size: 12px; color: var(--faint); }
+</style>
+</head>
+<body>
+<div class="layout">
+  <div class="col">
+    <section class="panel goal" style="padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+      <h3>What should the mix do?</h3>
+      <textarea id="goal" placeholder="e.g. Start with Fireball's chorus, blend into Silent Treatment over 32 bars keeping Fireball's vocal over the new beat, then cut to Doin' it Right on a phrase. Keep the energy rising."></textarea>
+      <div class="row"><label class="muted" style="font-size:12px">Mix file <input id="file" type="text" value="mixes/my-mix.ts" style="width:200px"></label>
+        <label class="muted" style="font-size:12px"><input id="facts" type="checkbox" checked> include analysis facts</label>
+        <label class="muted" style="font-size:12px"><input id="pairs" type="checkbox" checked> include how each pair fits</label></div>
+    </section>
+    <div class="add"><select id="add"></select><button id="addBtn">Add song</button><span class="hint">Then play a song and click its waveform (or press <kbd>P</kbd> while it plays) to pin a moment; pins snap to bar lines, <kbd>⇧</kbd>-click snaps to the beat.</span></div>
+    <div id="lanes" class="col"></div>
+  </div>
+  <div class="prompt">
+    <div class="row"><h3 style="flex:1">The request for your language model</h3><button id="copy" class="primary">Copy</button><button id="save">Save as .md</button></div>
+    <pre class="code" id="prompt"></pre>
+    <div class="hint">Paste it to the model working in the editor (or point it at the saved file). It names every place in code the model can use directly; then open the result in the Mirror.</div>
+  </div>
+</div>
+<script type="module" src="/brief.js"></script>
+</body>
+</html>

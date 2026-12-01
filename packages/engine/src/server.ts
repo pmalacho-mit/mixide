@@ -321,7 +321,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (p === "/api/mixes/save" && req.method === "POST") {
     const b = await body(req);
     const abs = inside(join(ROOT, "mixes"), String(b.file ?? "").replace(/^mixes\//, ""));
-    if (!abs || !abs.endsWith(".ts")) return json(res, 400, { error: "mix files are saved under mixes/ and end in .ts" });
+    if (!abs || !/\.(ts|md)$/.test(abs)) return json(res, 400, { error: "mix files (.ts) and notes (.md) are saved under mixes/" });
     mkdirSync(dirname(abs), { recursive: true });
     writeFileSync(abs, String(b.content ?? ""));
     return json(res, 200, { ok: true, file: relative(ROOT, abs) });

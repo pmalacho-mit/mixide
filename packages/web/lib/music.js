@@ -122,7 +122,7 @@ export function bestShift(profA, a0, profB, b0, n) {
   for (let s = -6; s <= 6; s++) {
     const m = mean(overlap(profA, a0, profB, b0, n, s));
     if (m === null) continue;
-    const score = m - 0.015 * Math.abs(s);
+    const score = m - 0.04 * Math.abs(s);   // shifting far costs sound quality; it must clearly help
     all.push({ shift: s, mean: m });
     if (score > best.score) best = { shift: s, score, raw: m };
   }

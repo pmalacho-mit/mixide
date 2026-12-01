@@ -103,6 +103,7 @@ export function topbar(here, extra = "") {
     ["arc", "Arc", "/arc.html"],
     ["lab", "Lab", "/lab.html"],
     ["mirror", "Mirror", "/mirror.html"],
+    ["brief", "Brief", "/brief.html"],
   ];
   const bar = document.createElement("header");
   bar.className = "topbar";
