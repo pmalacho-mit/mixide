@@ -38,11 +38,29 @@ function index(): Record<string, { hash: string; size: number; mtimeMs: number }
 }
 
 let overridesCache: Record<string, { markers?: Record<string, CuePoint> }> | undefined;
+/**
+ * Cue points per song from mixide.overrides.json. Two shapes are read: the hook's own
+ * { "<song>": { "markers": { "drop": 93.2 | { "bar": 65 } } } } and the one the visualizer's Crate
+ * writes, { "songs": { "<song>": { "cues": { "drop": { "t": 93.2, "bar": 65 } } } } } (t is the
+ * bar line's time in the recording, which survives a changed grid; bar is for display).
+ */
 function overrides(): Record<string, { markers?: Record<string, CuePoint> }> {
   if (overridesCache) return overridesCache;
   const p = join(rootDir(), "mixide.overrides.json");
-  overridesCache = existsSync(p) ? ((readJson(p) as typeof overridesCache) ?? {}) : {};
-  return overridesCache!;
+  const raw: any = existsSync(p) ? (readJson(p) ?? {}) : {};
+  const out: Record<string, { markers?: Record<string, CuePoint> }> = {};
+  for (const [k, v] of Object.entries(raw)) if (k !== "songs" && v && typeof v === "object") out[k] = v as { markers?: Record<string, CuePoint> };
+  for (const [song, o] of Object.entries((raw.songs ?? {}) as Record<string, any>)) {
+    const cues = o?.cues ?? {};
+    const markers: Record<string, CuePoint> = { ...(out[song]?.markers ?? {}) };
+    for (const [name, c] of Object.entries(cues as Record<string, any>)) {
+      if (typeof c?.t === "number") markers[name] = c.t;
+      else if (typeof c?.bar === "number") markers[name] = { bar: c.bar };
+    }
+    out[song] = { ...(out[song] ?? {}), markers };
+  }
+  overridesCache = out;
+  return overridesCache;
 }
 
 /** Where the import of a song file is written, as best the source text says. */
