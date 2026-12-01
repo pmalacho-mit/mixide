@@ -351,6 +351,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (req.method === "POST") {
       const b = await body(req);
       writeFileSync(file, JSON.stringify(b, null, 2) + "\n");
+      // Cue names become each song's `markers` union: rewrite the typed declarations (fast, from the cache).
+      run(PY, ["-m", "mixide_worker", "declare"], { label: "update song declarations", env: { PYTHONPATH: join(ROOT, "packages/worker") } });
       return json(res, 200, { ok: true });
     }
     return json(res, 200, existsSync(file) ? readJson(file) : {});

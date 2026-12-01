@@ -4,7 +4,10 @@
   "type": "module",
   "scripts": {
     "check": "tsc -p .",
-    "test": "node --test \"packages/core/test/*.test.ts\" \"packages/engine/test/*.test.ts\""
+    "test": "node --test \"packages/core/test/*.test.ts\" \"packages/engine/test/*.test.ts\"",
+    "serve": "node packages/engine/src/cli.ts serve",
+    "test:web": "node packages/web/test/smoke.mjs",
+    "test:py": "PYTHONPATH=packages/render $MIXIDE_CACHE/venv/bin/python -m pytest -q packages/render/tests && PYTHONPATH=packages/worker $MIXIDE_CACHE/venv/bin/python -m pytest -q packages/worker/tests -m 'not slow'"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",

@@ -1,0 +1,12 @@
+[project]
+name = "mixide-worker"
+version = "0.1.0"
+description = "MixIDE's analysis worker: decode, beats, bar grid, key, loudness, peaks, stems, MIDI"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "slow: runs a model (Beat This!, Essentia, HT-Demucs or basic-pitch); several seconds to a minute each",
+]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::UserWarning"]
