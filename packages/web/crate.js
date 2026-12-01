@@ -191,7 +191,7 @@ async function drawDetail() {
   const top = 20, mid = top + (h - top) / 2;
   // the pickup, before bar 1
   const b1 = cur.barTimes[0];
-  if (b1 > 0 && v.x(b1) > 0) {
+  if (cur.a.grid.bar1 > 0 && v.x(b1) > 0) {   // beats before bar 1: a pickup (not just leading silence)
     g.fillStyle = "#c8a6ff14"; g.fillRect(0, top, Math.min(w, v.x(b1)), h - top);
     g.fillStyle = "#c8a6ff"; g.font = "11px system-ui"; g.fillText("pickup", Math.max(4, Math.min(v.x(b1) - 46, w - 50)), top + 14);
   }

@@ -38,9 +38,12 @@ export function drawWave(g, wave, { x0, x1, yMid, half, songAt, gain, bands, alp
   const { peaks, n } = wave;
   const bins = peaks.length / 3;
   const c = palette();
+  const rgb = (hex) => { const v = parseInt(hex.replace("#", ""), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
+  const L = rgb(c.low), M = rgb(c.mid), H = rgb(c.high), T = tint ? rgb(tint) : null;
   g.save();
   g.globalAlpha = alpha;
-  const cols = { low: [], mid: [], high: [] };
+  // One column per pixel: height from the loudest band, colour from the bands' share of energy
+  // (bass reads red, mids amber, highs blue), as DJ software draws them.
   let prev = songAt(x0);
   for (let x = x0; x < x1; x++) {
     const next = songAt(x + 1);
@@ -55,18 +58,18 @@ export function drawWave(g, wave, { x0, x1, yMid, half, songAt, gain, bands, alp
       if (peaks[k + 1] > mi) mi = peaks[k + 1];
       if (peaks[k + 2] > hi) hi = peaks[k + 2];
     }
-    const s = (gain ? gain(x) : 1) * half / 255;
-    const bg = bands ? bands(x) : null;
-    cols.low.push(x, lo * s * (bg ? bg[0] : 1)); cols.mid.push(x, mi * s * (bg ? bg[1] : 1)); cols.high.push(x, hi * s * (bg ? bg[2] : 1));
     prev = next;
-  }
-  for (const band of ["low", "mid", "high"]) {
-    g.fillStyle = tint ?? c[band];
-    const a = cols[band];
-    for (let i = 0; i < a.length; i += 2) {
-      const h = a[i + 1];
-      if (h > 0.3) g.fillRect(a[i], yMid - h, 1, h * 2);
-    }
+    if (bands) { const b = bands(x); lo *= b[0]; mi *= b[1]; hi *= b[2]; }
+    const amp = Math.max(lo, mi, hi) * (gain ? gain(x) : 1);
+    const h = (amp / 255) * half;
+    if (h < 0.3) continue;
+    const wl = lo * lo, wm = mi * mi, wh = hi * hi, ws = wl + wm + wh || 1;
+    const col = T ?? [0, 1, 2].map((j) => Math.round((L[j] * wl + M[j] * wm + H[j] * wh) / ws));
+    g.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+    g.fillRect(x, yMid - h, 1, h * 2);
+    // a brighter core where the bass is strong, so kicks stand out at a glance
+    const hl = (lo / 255) * half * (gain ? gain(x) : 1) * 0.55;
+    if (!T && hl > 1) { g.fillStyle = `rgba(${L[0]},${L[1]},${L[2]},0.55)`; g.fillRect(x, yMid - hl, 1, hl * 2); }
   }
   g.restore();
 }

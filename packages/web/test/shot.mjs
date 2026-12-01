@@ -24,8 +24,8 @@ const problems = [];
 page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") problems.push(`${m.type()}: ${m.text()}`); });
 page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}\n${e.stack?.split("\n").slice(1, 4).join("\n")}`));
 page.on("requestfailed", (r) => problems.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`));
-await page.goto(url, { waitUntil: "networkidle" });
-await page.waitForTimeout(800);
+await page.goto(url, { waitUntil: "load" });
+await page.waitForTimeout(2000);
 let full = false;
 for (const [kind, arg] of actions) {
   if (kind === "click") await page.click(arg);

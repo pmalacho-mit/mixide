@@ -277,7 +277,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const dir = hashDir(m[1]);
     if (!dir) return json(res, 404, { error: "unknown song hash" });
     if (m[2] === "analysis") return sendFile(req, res, join(dir, "analysis.json"));
-    if (m[2] === "notes") return sendFile(req, res, join(dir, "notes.json"));
+    // Not transcribed yet is a normal state, not an error: answer null rather than 404.
+    if (m[2] === "notes") return existsSync(join(dir, "notes.json")) ? sendFile(req, res, join(dir, "notes.json")) : json(res, 200, null);
     if (m[3]) return sendFile(req, res, join(dir, "peaks", `${m[3]}.bin`));
     if (m[4]) return sendFile(req, res, join(dir, "midi", `${m[4]}.mid`));
     const stem = url.searchParams.get("stem");

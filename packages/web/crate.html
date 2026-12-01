@@ -16,6 +16,7 @@
   .song .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .song .meta { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
   main { overflow: auto; padding: 16px 20px 40px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  main > * { flex-shrink: 0; }
   .head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
   .head h1 { font-size: 22px; }
   .lanes { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: #0a0b0e; }

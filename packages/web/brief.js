@@ -97,7 +97,7 @@ async function drawLane(lane) {
   const { g: gc, w, h } = fitCanvas(c);
   const S = lane.a.seconds;
   const wave = await peaksFor(lane.song.hash, S / w);
-  if (lane.barTimes[0] > 0) { gc.fillStyle = "#c8a6ff14"; gc.fillRect(0, 0, (lane.barTimes[0] / S) * w, h); }
+  if (lane.a.grid.bar1 > 0) { gc.fillStyle = "#c8a6ff14"; gc.fillRect(0, 0, (lane.barTimes[0] / S) * w, h); }
   drawWave(gc, wave, { x0: 0, x1: w, yMid: h / 2 + 6, half: h / 2 - 10, songAt: (x) => (x / w) * S });
   gc.font = "10px ui-monospace, monospace";
   lane.barTimes.forEach((t, i) => { if (i % 16 === 0) { const x = (t / S) * w; gc.fillStyle = "#8fb3ff88"; gc.fillRect(x, 0, 1, h); gc.fillStyle = "#8fb3ff"; gc.fillText(String(i + 1), x + 2, 10); } });
