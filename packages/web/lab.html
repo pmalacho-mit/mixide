@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab · MixIDE</title>
+<link rel="stylesheet" href="/lib/ui.css">
+<style>
+  body { display: flex; flex-direction: column; min-height: 100vh; }
+  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .bar label { color: var(--muted); font-size: 12px; display: flex; gap: 6px; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 7px; overflow: hidden; }
+  .seg button { border: none; border-radius: 0; background: transparent; padding: 4px 10px; }
+  .seg button[aria-pressed="true"] { background: #2a3350; color: #fff; }
+  .deckA { color: var(--a); } .deckB { color: var(--b); }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; padding: 14px 16px 40px; }
+  .board { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .canvasbox { border: 1px solid var(--line); border-radius: var(--r); background: #0a0b0e; overflow: hidden; position: relative; }
+  .canvasbox canvas { width: 100%; }
+  #ovA, #ovB { height: 30px; cursor: pointer; }
+  #align { height: 300px; cursor: ew-resize; }
+  #harm { height: 190px; }
+  .side { display: flex; flex-direction: column; gap: 12px; }
+  .side .panel { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .big { font: 600 20px var(--mono); }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 13px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; font-family: var(--mono); }
+  #shiftChart { width: 100%; height: 90px; cursor: pointer; }
+  .transport { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .codehead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  #code { max-height: 460px; }
+  .legend { display: flex; gap: 12px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .note { font-size: 12px; color: var(--faint); }
+</style>
+</head>
+<body>
+<div class="bar">
+  <label><b class="deckA">A</b> out <select id="selA"></select></label>
+  <button id="swap" class="ghost" title="Swap A and B">⇄</button>
+  <label><b class="deckB">B</b> in <select id="selB"></select></label>
+  <label>Overlap <span class="seg" id="bars"></span></label>
+  <label>Recipe <span class="seg" id="recipe"></span></label>
+  <label>Tempo <span class="seg" id="tempo"></span></label>
+</div>
+<div class="layout">
+  <div class="board">
+    <div class="canvasbox"><canvas id="ovA" title="Click to move the overlap in A"></canvas><canvas id="ovB" title="Click to move B's entry"></canvas></div>
+    <div class="canvasbox"><canvas id="align" title="Drag sideways to slide B against A, bar by bar"></canvas></div>
+    <div class="transport">
+      <button id="quick" class="primary">▶ Quick listen</button>
+      <button id="exact">Render exactly</button>
+      <button id="stop">■ Stop</button>
+      <span id="status" class="muted"></span>
+    </div>
+    <div class="note">Quick listen plays both songs in this page at the shared tempo (varispeed, so pitch follows tempo and the B shift is not applied). Render exactly runs the generated code through MixIDE.</div>
+    <div class="canvasbox"><canvas id="harm"></canvas></div>
+    <div class="legend"><span><i style="background:var(--a)"></i>A's notes</span><span><i style="background:var(--b)"></i>B's notes (after shift)</span><span><i style="background:#5fd39a"></i>notes agree</span><span><i style="background:#f2c14e"></i>neutral</span><span><i style="background:#ff6b5e"></i>notes rub</span><span>Top strip: as heard with this recipe · lower strip: both at full volume</span></div>
+    <div class="panel" style="padding:12px 14px">
+      <div class="codehead"><h3>The code this writes</h3><div class="row"><input id="saveName" type="text" placeholder="mixes/name.ts" style="width:220px"><button id="save">Save as mix</button><button id="copy">Copy</button><a id="toMirror" href="#" style="display:none">Open in Mirror →</a></div></div>
+      <pre class="code" id="code"></pre>
+    </div>
+  </div>
+  <div class="side">
+    <section class="panel"><h3>Tempo</h3><dl class="kv" id="tempoKv"></dl></section>
+    <section class="panel"><h3>Key</h3><dl class="kv" id="keyKv"></dl>
+      <label class="muted" style="font-size:12px">Shift B <input id="shift" type="range" min="-6" max="6" step="1" value="0" style="flex:1"> <b id="shiftVal" class="mono">0</b></label></section>
+    <section class="panel"><h3>Notes together</h3><div id="harmSummary"></div><canvas id="shiftChart" title="Mean agreement for every shift of B; click to use one"></canvas><div class="note" id="harmNote"></div></section>
+    <section class="panel"><h3>Basslines</h3><div id="bass"></div></section>
+  </div>
+</div>
+<script type="module" src="/lab.js"></script>
+</body>
+</html>

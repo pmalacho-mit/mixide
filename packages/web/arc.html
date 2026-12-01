@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arc · MixIDE</title>
+<link rel="stylesheet" href="/lib/ui.css">
+<style>
+  .layout { display: grid; grid-template-columns: 270px minmax(0, 1fr) 330px; gap: 14px; padding: 14px 16px 40px; align-items: start; }
+  aside.tray { display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 90px); overflow: auto; position: sticky; top: 62px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; cursor: grab; user-select: none; }
+  .card:hover { border-color: var(--line-2); }
+  .card.used { opacity: 0.4; }
+  .card .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card canvas { grid-column: 1 / -1; width: 100%; height: 26px; }
+  .center { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .river { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding: 6px 2px 12px; min-height: 150px; border: 1px dashed var(--line-2); border-radius: var(--r); }
+  .river.empty::before { content: "Drag songs here, or click them, to build the set. Then try “Suggest an order”."; color: var(--muted); padding: 50px 20px; }
+  .slot { flex: 0 0 170px; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; cursor: grab; position: relative; }
+  .slot .n { position: absolute; top: 6px; right: 8px; font: 600 11px var(--mono); color: var(--faint); }
+  .slot .name { font-weight: 600; font-size: 13px; line-height: 1.25; height: 2.5em; overflow: hidden; }
+  .slot canvas { width: 100%; height: 34px; }
+  .slot .x { position: absolute; bottom: 6px; right: 6px; padding: 0 6px; font-size: 11px; }
+  .slot.dragging { opacity: 0.4; }
+  .join { flex: 0 0 104px; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 6px; font-size: 11.5px; }
+  .join .ln { height: 2px; background: var(--line-2); border-radius: 2px; }
+  .join .q { display: flex; justify-content: space-between; gap: 4px; }
+  .join .q b { font-family: var(--mono); font-weight: 500; }
+  .join a { font-size: 11px; }
+  .charts { border: 1px solid var(--line); border-radius: var(--r); background: #0a0b0e; }
+  #chart { width: 100%; height: 220px; }
+  .side { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 62px; }
+  .side .panel { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  #wheel { width: 100%; aspect-ratio: 1; }
+  .score { font: 600 18px var(--mono); }
+  #code { max-height: 360px; }
+  .muted12 { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="tray" id="tray"></aside>
+  <div class="center">
+    <div class="row">
+      <button id="suggest" class="primary">Suggest an order</button>
+      <label class="muted12">Shape <select id="shape"><option value="rise">rising energy</option><option value="wave">rise, dip, rise</option><option value="any">smoothest joins</option></select></label>
+      <button id="all">Add every song</button>
+      <button id="clear" class="ghost">Clear</button>
+      <span class="spacer" style="flex:1"></span>
+      <span class="muted12" id="total"></span>
+    </div>
+    <div class="river empty" id="river"></div>
+    <div class="charts"><canvas id="chart"></canvas></div>
+    <div class="panel" style="padding:12px 14px; display:flex; flex-direction:column; gap:8px">
+      <div class="row"><h3 style="flex:1">The skeleton this writes</h3>
+        <label class="muted12">Overlap <select id="overlap"><option>16</option><option selected>32</option><option>64</option></select> bars</label>
+        <input id="name" type="text" value="mixes/my-set.ts" style="width:190px"><button id="save">Save as mix</button><a id="toMirror" href="#" style="display:none">Open in Mirror →</a></div>
+      <pre class="code" id="code"></pre>
+    </div>
+  </div>
+  <div class="side">
+    <section class="panel"><h3>Key path</h3><svg id="wheel" viewBox="-110 -110 220 220"></svg><div class="muted12">Each move along the path: neighbours on the wheel blend; jumps rub unless one side is shifted.</div></section>
+    <section class="panel"><h3>The set</h3><div id="summary" class="muted12">Nothing yet.</div></section>
+  </div>
+</div>
+<script type="module" src="/arc.js"></script>
+</body>
+</html>

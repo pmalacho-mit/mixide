@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MixIDE</title>
+<link rel="stylesheet" href="/lib/ui.css">
+<style>
+  main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+  .lede { max-width: 760px; color: var(--muted); font-size: 15px; margin: 8px 0 26px; }
+  .lede b { color: var(--fg); font-weight: 600; }
+  .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .opt { display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); color: var(--fg); position: relative; overflow: hidden; }
+  .opt:hover { border-color: var(--line-2); text-decoration: none; transform: translateY(-1px); }
+  .opt .tag { font: 600 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+  .opt h2 { font-size: 20px; }
+  .opt p { margin: 0; color: var(--muted); }
+  .flow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; }
+  .flow span { padding: 2px 8px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line-2); }
+  .flow i { color: var(--faint); font-style: normal; }
+  .opt svg { width: 100%; height: 70px; }
+  .feel { font-size: 13px; color: var(--fg); border-left: 2px solid var(--accent-2); padding-left: 10px; }
+  .needs { font-size: 12px; color: var(--faint); margin-top: auto; }
+  .status { margin-top: 30px; display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }
+  .status .panel { padding: 14px 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td, th { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { color: var(--muted); font-weight: 500; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+  .dot.on { background: var(--ok); }
+</style>
+</head>
+<body>
+<main>
+  <h1 style="font-size:26px">Four ways to write a mix</h1>
+  <p class="lede">
+    Every option below works on your own songs and ends in the same place: <b>a mix file in TypeScript</b>, which is what MixIDE plays.
+    They differ in <b>where you start</b> and <b>who writes the code</b>. Try each; they can also be combined (prepare in the Crate, plan in the Arc,
+    design transitions in the Lab, live in the Mirror).
+  </p>
+
+  <div class="options">
+    <a class="opt" href="/crate.html">
+      <div class="tag">Song first</div>
+      <h2>Crate</h2>
+      <p>Get each song right before mixing it: hear its beat grid, confirm bar 1, check the key against its transcribed notes, and name cue points by ear.</p>
+      <svg viewBox="0 0 260 70"><g fill="none" stroke-width="2"><path d="M4 35h252" stroke="#272b33"/></g>
+        <g id="crate-wave"></g>
+        <g stroke="#8fb3ff" stroke-width="1.5"><path d="M70 6v58M150 6v58"/></g>
+        <text x="73" y="14" fill="#8fb3ff" font-size="10" font-family="monospace">drop</text><text x="153" y="14" fill="#8fb3ff" font-size="10" font-family="monospace">break</text></svg>
+      <div class="flow"><span>listen</span><i>→</i><span>fix grid &amp; key</span><i>→</i><span>name cues</span><i>→</i><span>song.marker("drop")</span></div>
+      <div class="feel">Feels like a DJ preparing a USB stick: hands on, one song at a time, before any mix exists.</div>
+      <div class="needs">Needs: analysis. Better with MIDI.</div>
+    </a>
+    <a class="opt" href="/arc.html">
+      <div class="tag">Set first</div>
+      <h2>Arc</h2>
+      <p>Plan the whole set as a journey: order songs by tempo, key and energy, see every pair's compatibility, and get a skeleton mix file with the transitions left to fill.</p>
+      <svg viewBox="0 0 260 70"><path d="M6 58 C 60 50, 90 30, 130 34 S 200 10, 254 14" stroke="#c8a6ff" stroke-width="2" fill="none"/>
+        <g fill="#15171c" stroke="#8fb3ff" stroke-width="1.5"><circle cx="20" cy="55" r="5"/><circle cx="75" cy="44" r="5"/><circle cx="130" cy="34" r="5"/><circle cx="190" cy="22" r="5"/><circle cx="244" cy="15" r="5"/></g></svg>
+      <div class="flow"><span>pick songs</span><i>→</i><span>order the arc</span><i>→</i><span>skeleton .ts</span><i>→</i><span>refine</span></div>
+      <div class="feel">Feels like planning a route on a map before driving it. The language model fills in the details.</div>
+      <div class="needs">Needs: analysis. Better with MIDI.</div>
+    </a>
+    <a class="opt" href="/lab.html">
+      <div class="tag">Transition first</div>
+      <h2>Lab</h2>
+      <p>Design one transition by hand: line two songs up bar by bar, see where their notes clash, choose a recipe, hear it, and take the code it writes.</p>
+      <svg viewBox="0 0 260 70"><rect x="6" y="10" width="160" height="20" rx="3" fill="#ff8f6b33" stroke="#ff8f6b"/><rect x="96" y="40" width="158" height="20" rx="3" fill="#6bd5ff33" stroke="#6bd5ff"/>
+        <g><rect x="96" y="32" width="10" height="6" fill="#5fd39a"/><rect x="106" y="32" width="10" height="6" fill="#5fd39a"/><rect x="116" y="32" width="10" height="6" fill="#f2c14e"/><rect x="126" y="32" width="10" height="6" fill="#ff6b5e"/><rect x="136" y="32" width="10" height="6" fill="#5fd39a"/><rect x="146" y="32" width="10" height="6" fill="#5fd39a"/><rect x="156" y="32" width="10" height="6" fill="#5fd39a"/></g></svg>
+      <div class="flow"><span>pick A and B</span><i>→</i><span>align, recipe</span><i>→</i><span>hear it</span><i>→</i><span>code</span></div>
+      <div class="feel">Feels like a DJ's two decks and a mixer, except every move becomes a line of code you can keep.</div>
+      <div class="needs">Needs: analysis; the renderer to hear it; MIDI for the clash map.</div>
+    </a>
+    <a class="opt" href="/mirror.html">
+      <div class="tag">Code first</div>
+      <h2>Mirror</h2>
+      <p>Write (or have a model write) the mix file in the editor; this page mirrors it live on every save: lanes in each song's own bars, the curves, and a play button on everything.</p>
+      <svg viewBox="0 0 260 70"><g font-family="monospace" font-size="9" fill="#8d919a"><text x="6" y="14">const har = harbour</text><text x="6" y="26">  .tempo(124, …)</text><text x="6" y="38">  .eq.low(-60, …)</text></g>
+        <path d="M118 24 h18" stroke="#c8a6ff" stroke-width="1.5" marker-end="url(#ar)"/>
+        <defs><marker id="ar" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L6 3L0 6z" fill="#c8a6ff"/></marker></defs>
+        <rect x="142" y="10" width="112" height="14" rx="2" fill="#ff5d3a33"/><rect x="170" y="30" width="84" height="14" rx="2" fill="#59c8f533"/><path d="M142 50 L200 50 L254 62" stroke="#f6c453" fill="none"/></svg>
+      <div class="flow"><span>edit code</span><i>→</i><span>save</span><i>→</i><span>see &amp; hear</span><i>→</i><span>click to reveal</span></div>
+      <div class="feel">Feels like a live preview next to the editor: the code is the instrument, the page is the mirror.</div>
+      <div class="needs">Needs: the core (to run mix files) and the renderer.</div>
+    </a>
+  </div>
+
+  <div class="status">
+    <div class="panel"><h3>Your songs</h3><div id="songs" class="muted" style="margin-top:8px">Loading…</div></div>
+    <div class="panel"><h3>Mix files</h3><div id="mixes" class="muted" style="margin-top:8px">Loading…</div></div>
+  </div>
+</main>
+<script type="module">
+  import { api, topbar, connect, showJob, esc } from "/lib/api.js";
+  topbar("index");
+  connect(showJob);
+  // a little waveform in the Crate card
+  const g = document.getElementById("crate-wave");
+  let d = "";
+  for (let x = 4; x < 256; x += 3) { const h = 6 + 20 * Math.abs(Math.sin(x / 13) * Math.cos(x / 41)); d += `<rect x="${x}" y="${35 - h}" width="2" height="${2 * h}" fill="${x < 70 ? "#59c8f5" : x < 150 ? "#ff5d3a" : "#f6c453"}" opacity="0.7"/>`; }
+  g.innerHTML = d;
+
+  api.songs().then((songs) => {
+    const el = document.getElementById("songs");
+    if (!songs.length) { el.textContent = "No songs in songs/ yet."; return; }
+    el.innerHTML = `<table><tr><th>Song</th><th>BPM</th><th>Key</th><th title="analysis · stems · MIDI">Ready</th></tr>${songs.map((s) =>
+      `<tr><td>${esc(s.name)}</td><td class="mono">${s.bpm ? s.bpm.toFixed(1) : "–"}</td><td class="mono">${s.key ? `${s.key} <span class="faint">${s.camelot}</span>` : "–"}</td>
+       <td><span class="dot ${s.analysed ? "on" : ""}" title="analysis"></span> <span class="dot ${s.stems ? "on" : ""}" title="stems"></span> <span class="dot ${s.midi ? "on" : ""}" title="MIDI"></span></td></tr>`).join("")}</table>`;
+  }).catch((e) => (document.getElementById("songs").textContent = e.message));
+  api.mixes().then((m) => {
+    document.getElementById("mixes").innerHTML = m.length ? m.map((x) => `<div><a href="/mirror.html?file=${encodeURIComponent(x.file)}" class="mono">${esc(x.file)}</a></div>`).join("") : "None yet.";
+  });
+</script>
+</body>
+</html>

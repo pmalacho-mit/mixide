@@ -9,3 +9,6 @@ dist/
 
 # Local cache, if MIXIDE_CACHE is not set to somewhere outside the repository.
 .mixide/
+
+# Scratch transitions written by the Lab page before you save one as a mix.
+mixes/.lab/

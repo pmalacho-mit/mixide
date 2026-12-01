@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mirror · MixIDE</title>
+<link rel="stylesheet" href="/lib/ui.css">
+<style>
+  body { display: flex; flex-direction: column; height: 100vh; }
+  .tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .tools .status { font-size: 13px; }
+  .layout { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 420px; min-height: 0; }
+  .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
+  .tl { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; background: #0a0b0e; }
+  #tl { width: 100%; cursor: crosshair; }
+  .below { border-top: 1px solid var(--line); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; max-height: 34vh; overflow: auto; }
+  .below .row .chip { cursor: pointer; }
+  .side { display: flex; flex-direction: column; min-height: 0; }
+  .insp { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; max-height: 50%; overflow: auto; }
+  .hist { display: flex; flex-direction: column; gap: 2px; }
+  .step { display: grid; grid-template-columns: 18px 1fr auto auto; gap: 6px; align-items: center; padding: 3px 6px; border-radius: 6px; font-size: 13px; }
+  .step:hover { background: var(--panel-2); }
+  .step .k { font-family: var(--mono); color: var(--accent); }
+  .step .loc { font-family: var(--mono); font-size: 11.5px; color: var(--muted); cursor: pointer; }
+  .step .loc:hover { color: var(--fg); text-decoration: underline; }
+  .hover { font: 13px var(--mono); padding: 8px 10px; background: var(--panel-2); border-radius: 6px; min-height: 2.6em; }
+  .hover code { color: var(--accent-2); }
+  .code { flex: 1; overflow: auto; font: 12.5px/1.6 var(--mono); background: #08090b; padding: 8px 0; }
+  .ln { display: grid; grid-template-columns: 44px 14px 1fr; white-space: pre; cursor: pointer; }
+  .ln:hover { background: #ffffff08; }
+  .ln .no { color: var(--faint); text-align: right; padding-right: 6px; }
+  .ln .dot { color: var(--accent-2); }
+  .ln.hit { background: #c8a6ff1f; }
+  .ln.sel { background: #8fb3ff26; box-shadow: inset 2px 0 0 var(--accent); }
+  .diag { font-size: 13px; padding: 6px 10px; border-radius: 6px; background: #ff6b5e1a; border: 1px solid #ff6b5e55; }
+  .diag.info { background: #8fb3ff12; border-color: #8fb3ff40; }
+  .diag.warning { background: #f2c14e14; border-color: #f2c14e55; }
+  .empty { padding: 40px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="tools">
+  <select id="file" style="max-width:360px"></select>
+  <select id="export"></select>
+  <button id="play" class="primary">▶ Play</button>
+  <button id="stop">■</button>
+  <button id="fit" class="ghost" title="Fit the whole mix">Fit</button>
+  <span class="status" id="status"></span>
+  <span style="flex:1"></span>
+  <span class="muted" style="font-size:12px">click: select · double-click: play from there · <kbd>⌘</kbd>/<kbd>Ctrl</kbd>+wheel: zoom · <kbd>Space</kbd> play/stop</span>
+</div>
+<div class="layout">
+  <div class="main">
+    <div class="tl" id="tlbox"><canvas id="tl"></canvas></div>
+    <div class="below" id="below"></div>
+  </div>
+  <div class="side">
+    <div class="insp">
+      <div class="hover" id="hover"><span class="muted">Point at the timeline: the code that names that place appears here. Alt-click copies it.</span></div>
+      <div id="sel"></div>
+    </div>
+    <div class="code" id="code"></div>
+  </div>
+</div>
+<script type="module" src="/mirror.js"></script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crate · MixIDE</title>
+<link rel="stylesheet" href="/lib/ui.css">
+<style>
+  body { display: flex; flex-direction: column; height: 100vh; }
+  .wrap { flex: 1; display: grid; grid-template-columns: 290px 1fr; min-height: 0; }
+  aside { border-right: 1px solid var(--line); overflow: auto; background: var(--panel); }
+  aside input { width: calc(100% - 20px); margin: 10px; }
+  .song { padding: 9px 12px; border-bottom: 1px solid var(--line); cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
+  .song:hover { background: var(--panel-2); }
+  .song.sel { background: #1f2533; box-shadow: inset 3px 0 0 var(--accent); }
+  .song .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .song .meta { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+  main { overflow: auto; padding: 16px 20px 40px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .head h1 { font-size: 22px; }
+  .lanes { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: #0a0b0e; }
+  .lanes canvas { width: 100%; }
+  #overview { height: 64px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  #detail { height: 190px; cursor: grab; }
+  #roll { height: 150px; border-top: 1px solid var(--line); }
+  .transport { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .transport .pos { font: 15px var(--mono); min-width: 190px; }
+  .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  .panels .panel { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; font-family: var(--mono); }
+  .cand { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 6px; background: var(--panel-2); }
+  .cues .cue { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
+  .cues code { color: var(--accent-2); cursor: copy; }
+  #pc { width: 100%; height: 120px; }
+  .hint { font-size: 12px; color: var(--faint); }
+  .empty { color: var(--muted); padding: 40px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <aside>
+    <input id="filter" type="text" placeholder="Filter songs">
+    <div id="list"></div>
+  </aside>
+  <main id="main"><div class="empty">Pick a song on the left.</div></main>
+</div>
+<template id="songview">
+  <div class="head">
+    <h1 id="title"></h1>
+    <div id="chips" class="row"></div>
+  </div>
+  <div class="lanes">
+    <canvas id="overview"></canvas>
+    <canvas id="detail"></canvas>
+    <canvas id="roll"></canvas>
+  </div>
+  <div class="transport">
+    <button id="play" class="primary">▶ Play</button>
+    <button id="clicks" aria-pressed="false" title="A click on every beat, a brighter one on bar lines">Click track <kbd>C</kbd></button>
+    <select id="source" title="Listen to the whole song or one stem"><option value="">Whole song</option></select>
+    <button id="follow" aria-pressed="true">Follow</button>
+    <span class="pos" id="pos">0:00.0</span>
+    <span class="hint"><kbd>Space</kbd> play · <kbd>←</kbd><kbd>→</kbd> bar · <kbd>⇧</kbd> 8 bars · <kbd>M</kbd> cue here · drag to scroll, <kbd>⌘</kbd>/<kbd>Ctrl</kbd>+wheel to zoom</span>
+  </div>
+  <div class="panels">
+    <section class="panel" id="gridPanel"><h3>Beat grid</h3><dl class="kv" id="gridKv"></dl><div class="row" id="gridActions"></div><div class="hint" id="gridHint"></div></section>
+    <section class="panel" id="keyPanel"><h3>Key</h3><div id="cands" class="stack"></div><canvas id="pc"></canvas><div class="hint" id="keyHint"></div></section>
+    <section class="panel cues" id="cuePanel"><h3>Cue points</h3><div id="cueList"></div>
+      <div class="row"><input id="cueName" type="text" placeholder="name, e.g. drop" style="flex:1"><button id="addCue">Add at playhead <kbd>M</kbd></button></div>
+      <div class="hint">Cues snap to the nearest bar line and are saved to <code>mixide.overrides.json</code>. In code they become <code>song.marker("name")</code>.</div></section>
+  </div>
+</template>
+<script type="module" src="/crate.js"></script>
+</body>
+</html>
