@@ -1,7 +1,7 @@
 // Mirror: the mix file, mirrored live. See index.html for what this option is for.
 // Reads a RunResult (packages/core/src/resolved.ts) from the engine, re-run on every save.
 import { api, topbar, connect, showJob, toast, fmtTime, esc } from "/lib/api.js";
-import { audioGate, Player } from "/lib/audio.js";
+import { audioGate, onAudioEnabled, Player } from "/lib/audio.js";
 import { View, fitCanvas, drawWave, peaksFor, interp } from "/lib/wave.js";
 import { ident, highlight } from "/lib/codegen.js";
 
@@ -17,13 +17,76 @@ let run = null, exp = null, lanes = [], source = "", lineNodes = new Map(), byId
 let sel = null, hover = null, cursor = 0, renderUrl = null, renderKey = null, hitLines = new Set();
 const songInfo = new Map(), songVar = new Map();
 const notes = [];   // listening notes on the mix: { t, lane, ref, text }
+// What plays, in the mix's time: an export from 0; a preview's render starts at its `from`;
+// a node on its own has no place in the mix (NaN: no playhead on the timeline).
+let playOffset = 0, playingWhat = null;
+const mixPos = () => player.pos() + playOffset;
+// The editor (the MixIDE extension) through the engine: follow its cursor, play what it asks.
+let followEditor = params.get("follow") !== "0", pendingEditor = null;
 
 const ws = FIXTURE ? null : connect((m) => {
   showJob(m);
+  if (m.type === "connected") {
+    // say who this is, and resubscribe after a reconnect (the engine keeps no state across them)
+    ws.send({ type: "hello", role: "page", name: "mirror" });
+    if (audioOn) ws.send({ type: "audio", enabled: true });
+    if (current()) ws.send({ type: "subscribe", file: current() });
+  }
   // every run (including one caused by a save) comes with a fresh read of the source text
-  if (m.type === "run" && m.file === current()) api.source(m.file).then((src) => { source = src; accept(m.result); });
+  if (m.type === "run" && m.file === current()) api.source(m.file).then((src) => { source = src; accept(m.result); runPending(); });
   if (m.type === "mixes-changed") listFiles(false);
+  if (m.type === "select" && followEditor) fromEditor({ kind: "select", file: m.file, line: m.line });
+  if (m.type === "play") fromEditor({ kind: "play", ...m });
+  if (m.type === "stop") player.stop();
 });
+let audioOn = false;
+onAudioEnabled(() => { audioOn = true; ws?.send({ type: "audio", enabled: true }); });
+window.addEventListener("focus", () => ws?.send({ type: "focus" }));
+document.getElementById("follow").checked = followEditor;
+document.getElementById("follow").onchange = (e) => { followEditor = e.target.checked; };
+
+/** Something the editor asked for: done now if its file is shown, else after opening it. */
+function fromEditor(req) {
+  if (req.file && req.file !== current()) {
+    if (![...document.getElementById("file").options].some((o) => o.value === req.file)) return;
+    pendingEditor = req;
+    document.getElementById("file").value = req.file;
+    open(req.file);
+    return;
+  }
+  pendingEditor = req;
+  if (run && run.file === req.file) runPending();
+}
+function runPending() {
+  const req = pendingEditor;
+  if (!req || !run || run.file !== req.file) return;
+  pendingEditor = null;
+  if (req.kind === "select") selectLine(req.line);
+  if (req.kind === "play") {
+    if (req.nodeId !== undefined) playNode(req.nodeId);
+    else if (req.preview !== undefined) { const p = run.previews.find((x) => x.name === req.preview); if (p) playPreview(p, req.from ?? 0); }
+    else {
+      const es = document.getElementById("export");
+      if (req.export && [...es.options].some((o) => o.value === req.export) && es.value !== req.export) { es.value = req.export; pickExport(false); }
+      play(req.from ?? 0);
+    }
+  }
+}
+/** The editor's cursor: select what that line made, as clicking the line here does. */
+function selectLine(no) {
+  if (!lineNodes.has(no)) return;
+  sel = null; hitLines = new Set([no]);
+  renderSel(); drawCode(); draw(); highlightLine(no);
+}
+// the playhead, for the editor's "playing" highlight
+let lastSent = null;
+setInterval(() => {
+  if (!ws || !run) return;
+  const playing = player.playing;
+  if (!playing && lastSent === false) return;
+  lastSent = playing;
+  ws.send({ type: "playhead", file: run.file, what: playingWhat, t: player.pos(), playing });
+}, 150);
 const current = () => document.getElementById("file").value;
 
 // ── loading ─────────────────────────────────────────────────────────────────
@@ -176,7 +239,7 @@ async function drawTimeline() {
   }
   // cursor and playhead
   g.fillStyle = "#ffffff70"; g.fillRect(Math.round(view.x(cursor)), 0, 1, h);
-  if (player.playing) { g.fillStyle = "#fff"; g.fillRect(Math.round(view.x(player.pos())), 0, 2, h); }
+  if (player.playing && Number.isFinite(playOffset)) { g.fillStyle = "#fff"; g.fillRect(Math.round(view.x(mixPos())), 0, 2, h); }
   if (hover && isFinite(hover.t)) { g.fillStyle = "#ffffff40"; g.fillRect(Math.round(view.x(hover.t)), RULER_H, 1, h - RULER_H); }
 }
 
@@ -371,7 +434,7 @@ function wireSteps(el) {
 }
 function reveal(loc) {
   if (FIXTURE) { toast(`Would reveal ${loc.file}:${loc.line}:${loc.col} in the editor`); return; }
-  api.reveal(loc).then(() => toast(`Revealed ${String(loc.file).split("/").pop()}:${loc.line} in the editor`)).catch((e) => toast(e.message, { bad: true }));
+  api.reveal(loc).then((r) => toast(r?.via === "editor" ? `Revealed ${String(loc.file).split("/").pop()}:${loc.line} in the editor` : `Asked the editor to open ${String(loc.file).split("/").pop()}:${loc.line} (the MixIDE extension is not connected, so this goes through the editor's command line and can take a while)`)).catch((e) => toast(e.message, { bad: true }));
 }
 
 // ── the code, with what each line made ──────────────────────────────────────
@@ -434,6 +497,7 @@ async function play(from = cursor) {
   if (!exp) return;
   try {
     if (!renderUrl) { setStatus("Rendering…"); const r = await renderNow({ export: exp.name, timeline: exp.timeline }); renderUrl = r.url; setStatus(`<span class="ok">✓</span> rendered${r.cached ? " (cached)" : r.ms ? ` in ${(r.ms / 1000).toFixed(1)} s` : ""}`); }
+    playOffset = 0; playingWhat = { kind: "export", name: exp.name };
     await player.play(renderUrl, Math.max(0, from));
   } catch (e) { setStatus(""); toast(`Could not render: ${e.message}`, { bad: true, ms: 10000 }); }
 }
@@ -441,18 +505,21 @@ async function playNode(id) {
   try {
     toast(`Rendering node ${id}…`);
     const r = await renderNow({ nodeId: id });
+    playOffset = NaN; playingWhat = { kind: "node", nodeId: id };
     await player.play(r.url, 0);
   } catch (e) { toast(`Could not render node ${id}: ${e.message}`, { bad: true, ms: 10000 }); }
 }
-async function playPreview(p) {
+async function playPreview(p, from = 0) {
   try {
     const r = await renderNow({ preview: p.name, timeline: p.timeline });
-    await player.play(r.url, p.from ?? 0);
+    // the render is the bookmarked range only: its time 0 is the preview's `from`
+    playOffset = p.from ?? 0; playingWhat = { kind: "preview", name: p.name };
+    await player.play(r.url, from);
   } catch (e) { toast(`Could not render ${p.name}: ${e.message}`, { bad: true, ms: 10000 }); }
 }
 player.on(() => {
   const w = tl.getBoundingClientRect().width;
-  if (player.playing) { const t = player.pos(); if (view.x(t) > w * 0.9 || view.x(t) < 0) view.set(t - w * 0.1 * view.spp); }
+  if (player.playing && Number.isFinite(playOffset)) { const t = mixPos(); if (view.x(t) > w * 0.9 || view.x(t) < 0) view.set(t - w * 0.1 * view.spp); }
   draw();
 });
 document.getElementById("play").onclick = () => play(cursor);
@@ -462,7 +529,7 @@ document.addEventListener("keydown", (e) => {
   if (e.target.matches("input, select, textarea")) return;
   if (e.code === "Space") { e.preventDefault(); player.playing ? player.stop() : play(cursor); }
   if ((e.key === "n" || e.key === "N") && exp) {
-    const t = player.playing ? player.pos() : cursor;
+    const t = player.playing && Number.isFinite(playOffset) ? mixPos() : cursor;
     const lane = (hover?.lane && !hover.lane.bus ? hover.lane : null) ?? lanes.find((l) => !l.bus && l.clips.some((c) => t >= c.start && t <= c.end));
     addNote(t, lane);
   }
