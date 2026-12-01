@@ -23,10 +23,12 @@ export function ident(name, taken = new Set()) {
   return k;
 }
 
-/** The import line for a song, from a mix file in mixes/. */
-export const importLine = (id, path) => `import ${id} from "../${path}";`;
+/** "../" back to the repository root from a file path relative to it ("mixes/x.ts" -> "../"). */
+export const toRoot = (file = "mixes/x.ts") => "../".repeat(Math.max(1, file.split("/").length - 1));
+/** The import line for a song, from a mix file at `file` (relative to the repository root). */
+export const importLine = (id, path, file) => `import ${id} from "${toRoot(file)}${path}";`;
 
-const header = (names) => `import { ${names.join(", ")} } from "../packages/core/src/api.ts";`;
+const header = (names, file) => `import { ${names.join(", ")} } from "${toRoot(file)}packages/core/src/api.ts";`;
 
 /**
  * A transition designed in the Lab, as a complete mix file.
@@ -40,7 +42,7 @@ const header = (names) => `import { ${names.join(", ")} } from "../packages/core
  *   lead      bars of A to play before the overlap, and of B after it
  */
 export function transitionCode(t) {
-  const { a, b, aBar, bBar, bars, tempo, shift, recipe, lead = 8 } = t;
+  const { a, b, aBar, bBar, bars, tempo, shift, recipe, lead = 8, file } = t;
   const A = a.id, B = b.id;
   const T = tempo === "a" ? a.bpm : tempo === "b" ? b.bpm : (a.bpm + b.bpm) / 2;
   const f = (x) => +x.toFixed(2);
@@ -52,9 +54,9 @@ export function transitionCode(t) {
   L.push(`// Made in the Lab: ${bars} bars of overlap, ${recipeName(recipe)}${shift ? `, ${b.name} shifted ${shift > 0 ? "+" : ""}${shift} semitones` : ""}.`);
   L.push(`// ${A}'s bar ${aBar} meets ${B}'s bar ${bBar}; both play at ${f(T)} BPM through the overlap.`);
   L.push("");
-  L.push(header(recipe === "echo" ? ["parallel", "beats"] : ["parallel"]));
-  L.push(importLine(A, a.path));
-  L.push(importLine(B, b.path));
+  L.push(header(recipe === "echo" ? ["parallel", "beats"] : ["parallel"], file));
+  L.push(importLine(A, a.path, file));
+  L.push(importLine(B, b.path, file));
   L.push("");
   L.push("// Rulers: the overlap, in each song's own bars.");
   L.push(`const aOut = ${A}.slice(${A}.bar(${aBar}), ${A}.bar(${aBar + bars}));`);
@@ -115,7 +117,7 @@ const bInDesc = (r, s) => ({ blend: `fades in, full by bar ${s} of the overlap.`
  * playing at the outgoing song's tempo through the overlap. Transitions are plain crossfades
  * marked TODO, to refine by hand, in the Lab, or by asking a language model.
  */
-export function setCode(name, songs, overlapBars = 32) {
+export function setCode(name, songs, overlapBars = 32, file = `mixes/${name}.ts`) {
   const taken = new Set();
   const ids = songs.map((s) => ident(s.name, taken));
   const f = (x) => +x.toFixed(2);
@@ -124,8 +126,8 @@ export function setCode(name, songs, overlapBars = 32) {
   L.push(`// ${name}: planned in the Arc.`, `//`);
   songs.forEach((s, i) => L.push(`//   ${String(i + 1).padStart(2)}. ${s.name} · ${s.bpm.toFixed(1)} BPM · ${s.key} (${s.camelot})`));
   L.push(`//`, `// Each song's last ${overlapBars} bars overlap the next song's first ${overlapBars}. The incoming song plays at the`, `// outgoing song's tempo through the overlap, then returns to its own over the next 16 bars.`, "");
-  L.push(header(["parallel"]));
-  songs.forEach((s, i) => L.push(importLine(ids[i], s.path)));
+  L.push(header(["parallel"], file));
+  songs.forEach((s, i) => L.push(importLine(ids[i], s.path, file)));
   L.push("");
   songs.forEach((s, i) => {
     const id = ids[i], prev = songs[i - 1], next = songs[i + 1];

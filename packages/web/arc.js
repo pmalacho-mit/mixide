@@ -222,7 +222,7 @@ function renderCode() {
   if (set.length < 2) { document.getElementById("code").textContent = "// Add at least two songs."; return; }
   const name = document.getElementById("name").value.replace(/^mixes\//, "").replace(/\.ts$/, "");
   const list = set.map((p) => { const s = byPath.get(p); return { name: s.name, path: s.path, bpm: s.bpm, key: s.key, camelot: s.camelot }; });
-  window.__code = setCode(name, list, +document.getElementById("overlap").value);
+  window.__code = setCode(name, list, +document.getElementById("overlap").value, document.getElementById("name").value.trim());
   document.getElementById("code").innerHTML = highlight(window.__code);
 }
 

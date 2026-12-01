@@ -315,8 +315,10 @@ function update() {
   const taken = new Set();
   const a = { id: ident(A.song.name, taken), name: A.song.name, path: A.song.path, bpm: ga.bpm, key: A.a.key.key };
   const b = { id: ident(B.song.name, taken), name: B.song.name, path: B.song.path, bpm: gb.bpm, key: B.a.key.key };
-  st.code = transitionCode({ a, b, aBar: st.aBar, bBar: st.bBar, bars: st.bars, tempo: st.tempo, shift: st.shift, recipe: st.recipe, swapAt: swapBar(), lead: st.lead });
+  st.design = { a, b, aBar: st.aBar, bBar: st.bBar, bars: st.bars, tempo: st.tempo, shift: st.shift, recipe: st.recipe, swapAt: swapBar(), lead: st.lead };
   st.codeName = `${a.id}-to-${b.id}`;
+  const nameIn0 = document.getElementById("saveName");
+  st.code = transitionCode({ ...st.design, file: nameIn0.dataset.touched ? nameIn0.value.trim() : `mixes/${st.codeName}.ts` });
   document.getElementById("code").innerHTML = highlight(st.code);
   const nameIn = document.getElementById("saveName");
   if (!nameIn.dataset.touched) nameIn.value = `mixes/${st.codeName}.ts`;
@@ -410,7 +412,7 @@ async function renderExactly() {
   const file = `mixes/.lab/${st.codeName}.ts`;
   setStatus("Saving the code and running it…");
   try {
-    await api.save(file, st.code);
+    await api.save(file, transitionCode({ ...st.design, file }));
     const run = await api.run(file);
     if (!run.ok) throw new Error(run.error?.message ?? "the code did not run");
     setStatus("Rendering…");
@@ -485,7 +487,7 @@ async function main() {
   document.getElementById("save").onclick = async () => {
     const file = document.getElementById("saveName").value.trim();
     try {
-      const r = await api.save(file, st.code);
+      const r = await api.save(file, transitionCode({ ...st.design, file }));
       toast(`Saved ${r.file}`);
       const link = document.getElementById("toMirror");
       link.href = `/mirror.html?file=${encodeURIComponent(r.file)}`; link.style.display = "";
