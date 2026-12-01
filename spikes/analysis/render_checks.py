@@ -84,6 +84,19 @@ def excerpts(dur):
     return [("start", "first 30 s", 0.0), ("middle", f"30 s from {int(mid // 60)}:{int(mid % 60):02d}", mid), ("end", "last 30 s", max(0.0, dur - 30))]
 
 
+def worker_analysis(name):
+    """analysis.json from brief 02's worker for a song name, or None."""
+    idx = os.path.join(CACHE, "analysis", "index.json")
+    if not os.path.exists(idx):
+        return None
+    index = json.load(open(idx))
+    for path, e in index.items():
+        if os.path.splitext(os.path.basename(path))[0] == name:
+            p = os.path.join(CACHE, "analysis", e["hash"], "analysis.json")
+            return json.load(open(p)) if os.path.exists(p) else None
+    return None
+
+
 def main():
     beats_dir, keys_dir = os.path.join(LISTEN, "beats"), os.path.join(LISTEN, "keys")
     os.makedirs(beats_dir, exist_ok=True)
@@ -92,13 +105,19 @@ def main():
     for path in sorted(glob.glob(os.path.join(A, "*.beats.json"))):
         r = json.load(open(path))
         k = json.load(open(path.replace(".beats.json", ".keys.json")))
+        # The grid MixIDE uses (brief 02's worker): bar 1 is the first real bar line. Falls back to
+        # brief 01's raw Beat This! output when the worker has not analysed the song.
+        w = worker_analysis(r["name"])
         name, s = r["name"], slug(r["name"])
         x, sr = sf.read(os.path.join(WAV, name + ".wav"), dtype="float32")
         assert sr == SR
         dur = len(x) / SR
-        beats = np.array(r["beatThis"]["beats"])
+        beats = np.array(w["grid"]["beats"] if w else r["beatThis"]["beats"])
         # bar 1 as detected: each detected downbeat, placed on its nearest detected beat
-        bar1s = np.array(sorted({float(beats[np.argmin(np.abs(beats - d))]) for d in r["beatThis"]["downbeats"] if np.min(np.abs(beats - d)) < 0.07}))
+        if w:
+            bar1s = np.array([w["grid"]["beats"][i] for i in w["grid"]["barStarts"]])
+        else:
+            bar1s = np.array(sorted({float(beats[np.argmin(np.abs(beats - d))]) for d in r["beatThis"]["downbeats"] if np.min(np.abs(beats - d)) < 0.07}))
         files = []
         for tag, label, lo in excerpts(dur):
             seg = x[int(lo * SR): int(lo * SR) + 30 * SR]
@@ -121,13 +140,23 @@ def main():
             sf.write(os.path.join(beats_dir, fn), with_clicks(seg, lo, np.array(r["librosa"]["beats"]), []), SR, subtype="PCM_16")
             files.append({"label": "Second estimator (librosa), middle, no bar accent", "path": fn})
             questions.append({"id": "which", "text": "Which clicks follow the beat you would count?", "options": ["Beat This!", "Second estimator", "Both are fine", "Neither"]})
-        note = (f"Beat This! {bt} BPM ({round(100 * r['fit']['within25Ms'])}% of beats within 25 ms of one steady grid); "
-                f"librosa {lr} ({rel_lr}); Essentia {es} ({rel_es}). Bar length {r['bars']['beatsPerBar']} beats; "
-                f"{round(100 * r['bars']['phaseAgreement'])}% of detected bar starts agree with each other. Beat positions are rounded to 20 ms by the detector.")
+        if w:
+            gr = w["grid"]
+            pickup = f" after a {gr['bar1']}-beat pickup" if gr["bar1"] else ""
+            note = (f"MixIDE's grid: {gr['bpm']} BPM, {'steady (snapped to one grid)' if gr['steady'] else 'drifting (the detected beats as they are)'}, "
+                    f"{gr['beatsPerBar']} beats a bar, bar 1 at {gr['beats'][gr['barStarts'][0]]:.2f} s"
+                    f"{pickup}. "
+                    f"Other estimators: librosa {lr} ({rel_lr}), Essentia {es} ({rel_es}).")
+        else:
+            note = (f"Beat This! {bt} BPM ({round(100 * r['fit']['within25Ms'])}% of beats within 25 ms of one steady grid); "
+                    f"librosa {lr} ({rel_lr}); Essentia {es} ({rel_es}).")
         beat_cases.append({"id": s, "title": name, "note": note, "files": files, "questions": questions})
 
         # keys
-        found = [("keyfinder", k["keyfinder"]["key"]), ("essentia-edma", k["essentia"]["edma"]["key"]), ("essentia-bgate", k["essentia"]["bgate"]["key"])]
+        if w:
+            found = [(c["detector"], c["key"]) for c in w["key"]["candidates"]]
+        else:
+            found = [("keyfinder", k["keyfinder"]["key"]), ("essentia-edma", k["essentia"]["edma"]["key"]), ("essentia-bgate", k["essentia"]["bgate"]["key"])]
         distinct = []
         for det, key in found:
             if key != "silence" and key not in [d[1] for d in distinct]:
@@ -149,7 +178,7 @@ def main():
         key_cases.append({"id": s, "title": name, "note": f"20 s from {int(lo // 60)}:{int(lo % 60):02d}. " + ("The key detectors agree." if len(distinct) == 1 else f"The key detectors disagree: {len(distinct)} candidate chords, unlabelled on purpose."), "files": kfiles, "questions": kq})
         print(f"{name}: {len(files)} beat files, {len(kfiles)} key files", flush=True)
 
-    json.dump({"title": "Beats", "instructions": "Each song has three 30-second excerpts with a click on every beat Beat This! detected; the higher, longer click is where it thinks each bar starts. Where the tempo estimators disagree there is a fourth file with the second estimator's clicks. Answers save as you click.", "cases": beat_cases}, open(os.path.join(beats_dir, "manifest.json"), "w"), indent=1)
+    json.dump({"title": "Beats", "instructions": "Each song has three 30-second excerpts with a click on every beat of MixIDE's grid; the higher, longer click is where it puts each bar's first beat (bar 1 is the first real bar line). Where the tempo estimators disagree there is a fourth file with the second estimator's clicks. Answers save as you click.", "cases": beat_cases}, open(os.path.join(beats_dir, "manifest.json"), "w"), indent=1)
     json.dump({"title": "Keys", "instructions": "Each file is 20 seconds of the song with a quiet sustained chord of a detected key underneath. Does it sit in the song or clash? Where the detectors disagree there is one file per candidate key, unlabelled.", "cases": key_cases, "meta": key_meta}, open(os.path.join(keys_dir, "manifest.json"), "w"), indent=1)
 
 
