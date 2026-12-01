@@ -36,3 +36,9 @@ The author decided that bar 1 is a source's first real bar line, not its start (
 `resolved.ts`: `NodeJSON.name` is the variable a node was assigned to, and kind-specific fields keep their `api.ts` names, preview's `name` among them. For a preview node the two collide.
 *Implemented:* on preview nodes `name` is the preview's name and the variable goes in `variable`.
 *Proposal:* call the variable `variable` on every node.
+
+## 6. Where sound plays by default (2026-12-01)
+
+The spec has sound "played by a web page" and the visualizer as its own browser tab. The editor is itself a page in the author's Chrome, and VSCodium gives its webview frames `allow="autoplay"`. So the extension plays in a panel inside the editor: a click on a play button in the editor is enough, measured in headless Chromium with Chrome's default autoplay policy and seen working in the author's editor (`docs/results/03-extension.md`). The Mirror tab can play instead (`mixide.playIn: "visualizer"`).
+*Implemented:* the editor's panel by default. The visualizer tab stays the place for the timeline.
+*Proposal:* keep it. If the author agrees, spec sections 2 and 10 should say that the editor's panel is where sound plays while writing.
