@@ -1,0 +1,25 @@
+{
+  "name": "mixide-testing-probe",
+  "displayName": "MixIDE testing probe (spike 6)",
+  "description": "Throwaway: a gutter play button and a CodeLens on each export in examples/*.ts.",
+  "publisher": "mixide-spike",
+  "version": "0.0.1",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": { "vscode": "^1.90.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:typescript"],
+  "contributes": {
+    "commands": [{ "command": "mixideProbe.play", "title": "MixIDE probe: Play" }]
+  },
+  "scripts": {
+    "check": "tsc --noEmit --checkJs --allowJs --strict --module commonjs --target es2022 --types vscode,node extension.js",
+    "package": "vsce package --allow-missing-repository --skip-license --out mixide-testing-probe.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "1.90.0",
+    "@vscode/vsce": "4.1.1",
+    "typescript": "5.9.3"
+  }
+}

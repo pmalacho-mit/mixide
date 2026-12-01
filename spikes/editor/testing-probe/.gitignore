@@ -1,0 +1,5 @@
+# Build outputs of this probe (node_modules/ and *.vsix are also in the root .gitignore).
+node_modules/
+out/
+*.vsix
+package-lock.json

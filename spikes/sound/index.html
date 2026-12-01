@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MixIDE spike 01</title>
+<style>
+  :root { --bg: #fafaf8; --fg: #1d1d1b; --muted: #6b6b66; --line: #dddcd6; --card: #fff; --accent: #2a6df4; --ok: #1d8a4a; --bad: #c0392b; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #161615; --fg: #ecebe6; --muted: #9c9b94; --line: #33332f; --card: #1f1f1d; --accent: #6b9bff; --ok: #4cc27f; --bad: #ff7b6b; color-scheme: dark; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, -apple-system, sans-serif; padding: 16px; }
+  main { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  h3 { font-size: 14px; margin: 0 0 6px; }
+  .muted { color: var(--muted); }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0; }
+  nav button { border-radius: 999px; }
+  nav button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  section.card, .case { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
+  button { font: inherit; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--fg); cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
+  .status { font-family: ui-monospace, monospace; font-size: 13px; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-size: 12px; max-height: 220px; overflow: auto; margin: 6px 0 0; }
+  .files { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; margin: 8px 0; }
+  .file { border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  .file b { display: block; margin-bottom: 4px; }
+  audio { width: 100%; height: 36px; }
+  fieldset { border: none; padding: 0; margin: 8px 0 0; }
+  legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
+  label.opt { display: inline-flex; gap: 4px; align-items: center; margin: 2px 12px 2px 0; }
+  textarea { width: 100%; min-height: 44px; font: inherit; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+  .saved { font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>MixIDE spike 01</h1>
+  <p class="muted">Sound check first, then the listening sets as they become ready. Everything you click here is recorded on the server.</p>
+  <nav id="tabs"></nav>
+  <div id="views"></div>
+</main>
+
+<template id="soundcheck">
+  <section class="card">
+    <h2>1. Page and connection</h2>
+    <div class="status" id="env"></div>
+    <div class="status" id="wsstate">WebSocket: connecting…</div>
+    <pre id="wslog"></pre>
+  </section>
+  <section class="card">
+    <h2>2. Sound after a click</h2>
+    <div class="row"><button class="primary" id="enable">Enable audio and play the chime</button><span id="enablestate" class="status"></span></div>
+    <div class="row">Did you hear a short rising chime? <button data-heard="click-chime:yes">Yes</button><button data-heard="click-chime:no">No</button></div>
+  </section>
+  <section class="card">
+    <h2>3. Sound started by a WebSocket message</h2>
+    <p class="muted">After step 2, the next sound is started by a message from the server, not by your click.</p>
+    <div class="row"><button id="later">Ask the server to send "play" in 3 seconds</button><span id="laterstate" class="status"></span></div>
+    <div class="row">Did the chime play about 3 seconds after you clicked? <button data-heard="ws-chime:yes">Yes</button><button data-heard="ws-chime:no">No</button></div>
+  </section>
+  <section class="card">
+    <h2>4. Streaming</h2>
+    <p class="muted">60 seconds of a slow rising tone with a soft tick each second, sent in 2-second chunks about 3 times faster than real time. Playback starts when the first chunk arrives. Listen for clicks, gaps or jumps in the tone at chunk boundaries (every 2 seconds). Each test runs about a minute; stop any time.</p>
+    <div class="row"><button id="streamws">Stream over WebSocket</button><button id="streamhttp">Stream over HTTP</button><button id="streamstop">Stop</button></div>
+    <div class="status" id="streamstate"></div>
+    <div class="row">Did the WebSocket stream sound continuous? <button data-heard="stream-ws:continuous">Continuous</button><button data-heard="stream-ws:glitches">Clicks or gaps</button></div>
+    <div class="row">Did the HTTP stream sound continuous? <button data-heard="stream-http:continuous">Continuous</button><button data-heard="stream-http:glitches">Clicks or gaps</button></div>
+  </section>
+</template>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const views = $("#views"), tabs = $("#tabs");
+let ws, ctx, chimeBuf;
+const t0 = performance.now();
+const ms = () => Math.round(performance.now() - t0);
+
+function report(what, data = {}) {
+  if (ws?.readyState === 1) ws.send(JSON.stringify({ type: "report", what, pageMs: ms(), ...data }));
+}
+
+function addTab(id, title, el) {
+  const b = document.createElement("button");
+  b.textContent = title; b.dataset.tab = id;
+  b.onclick = () => show(id);
+  tabs.append(b);
+  el.dataset.view = id; el.hidden = true;
+  views.append(el);
+}
+function show(id) {
+  for (const b of tabs.children) b.setAttribute("aria-pressed", b.dataset.tab === id);
+  for (const v of views.children) v.hidden = v.dataset.view !== id;
+  location.hash = id;
+}
+
+// ── sound check ──
+const sc = document.createElement("div");
+sc.append($("#soundcheck").content.cloneNode(true));
+addTab("sound", "Sound check", sc);
+
+const env = {
+  userAgent: navigator.userAgent, origin: location.origin,
+  isSecureContext, crossOriginIsolated,
+  audioWorklet: typeof AudioWorkletNode !== "undefined",
+  sharedArrayBuffer: typeof SharedArrayBuffer !== "undefined",
+};
+$("#env", sc).textContent = Object.entries(env).map(([k, v]) => `${k}: ${v}`).join("\n");
+$("#env", sc).style.whiteSpace = "pre-wrap";
+
+function wslog(s) { const p = $("#wslog", sc); p.textContent += `[${ms()} ms] ${s}\n`; p.scrollTop = 1e9; }
+
+function connect() {
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  ws.binaryType = "arraybuffer";
+  ws.onopen = async () => {
+    $("#wsstate", sc).innerHTML = `WebSocket: <span class="ok">open</span>`;
+    wslog("open");
+    report("env", env);
+    // round trips
+    const rtts = [];
+    for (let i = 0; i < 20; i++) {
+      const sent = performance.now();
+      await new Promise((r) => { pending.set(i, r); ws.send(JSON.stringify({ type: "echo", seq: i })); });
+      rtts.push(performance.now() - sent);
+    }
+    rtts.sort((a, b) => a - b);
+    const med = rtts[10].toFixed(1), max = rtts[19].toFixed(1);
+    wslog(`echo x20: median ${med} ms, max ${max} ms`);
+    report("echo", { medianMs: +med, maxMs: +max, all: rtts.map((x) => +x.toFixed(1)) });
+  };
+  ws.onclose = (e) => { $("#wsstate", sc).innerHTML = `WebSocket: <span class="bad">closed (${e.code})</span>, retrying in 2 s`; wslog(`closed ${e.code}`); setTimeout(connect, 2000); };
+  ws.onerror = () => wslog("error");
+  ws.onmessage = (e) => {
+    if (typeof e.data !== "string") return onStreamChunk(new Uint8Array(e.data));
+    const msg = JSON.parse(e.data);
+    if (msg.type === "echo") return pending.get(msg.seq)?.();
+    if (msg.type === "play") return playChime(`ws message (${msg.reason})`);
+    if (msg.type === "stream-begin") return streamBegin(msg, "ws");
+    if (msg.type === "stream-end") return wslog(`stream #${msg.id} end after ${msg.count} chunks`);
+    wslog(e.data);
+  };
+}
+const pending = new Map();
+connect();
+
+async function ensureAudio() {
+  if (!ctx) ctx = new AudioContext({ sampleRate: 44100 });
+  if (ctx.state !== "running") await ctx.resume();
+  if (!chimeBuf) chimeBuf = await ctx.decodeAudioData(await (await fetch("/chime.wav")).arrayBuffer());
+}
+function playChime(why) {
+  const state = ctx ? ctx.state : "no AudioContext";
+  wslog(`play requested by ${why}; AudioContext ${state}`);
+  report("play", { why, audioContextState: state });
+  if (!ctx || !chimeBuf) return;
+  const s = ctx.createBufferSource(); s.buffer = chimeBuf; s.connect(ctx.destination); s.start();
+}
+$("#enable", sc).onclick = async () => {
+  try {
+    await ensureAudio();
+    $("#enablestate", sc).innerHTML = `<span class="ok">AudioContext ${ctx.state}, ${ctx.sampleRate} Hz, output latency ${(ctx.outputLatency * 1000 || 0).toFixed(0)} ms</span>`;
+    report("audio-enabled", { state: ctx.state, sampleRate: ctx.sampleRate, baseLatency: ctx.baseLatency, outputLatency: ctx.outputLatency });
+    playChime("click");
+  } catch (e) { $("#enablestate", sc).innerHTML = `<span class="bad">${e}</span>`; report("audio-error", { error: String(e) }); }
+};
+$("#later", sc).onclick = () => { ws.send(JSON.stringify({ type: "play-later", delayMs: 3000 })); $("#laterstate", sc).textContent = "asked; waiting 3 s…"; };
+for (const b of sc.querySelectorAll("[data-heard]")) b.onclick = () => {
+  const [test, answer] = b.dataset.heard.split(":");
+  report("heard", { test, answer });
+  b.parentElement.querySelectorAll("button").forEach((x) => (x.style.outline = x === b ? "2px solid var(--accent)" : ""));
+};
+
+// ── streaming: schedule each chunk at an exact sample position ──
+// Only one stream plays at a time: each has an id, and chunks from any other stream are dropped.
+let stream = null, nextStreamId = 1, httpAbort = null;
+function streamBegin(info, via) {
+  if (stream && stream.id !== info.id) return; // a begin for a stream we have since replaced
+  stream = { ...stream, via, info, startedAt: stream?.startedAt ?? performance.now(), playAt: null, arrivals: [], late: 0, sources: [], firstSoundMs: null, done: false };
+  $("#streamstate", sc).textContent = `${via} #${stream.id}: begin, ${info.count} chunks of ${info.chunkSeconds} s`;
+}
+function onStreamChunk(bytes, index, id) {
+  let pcm = bytes;
+  if (index === undefined) {
+    const dv = new DataView(bytes.buffer, bytes.byteOffset);
+    id = dv.getUint32(0, true); index = dv.getUint32(4, true); pcm = bytes.subarray(8);
+  }
+  if (!stream || stream.id !== id || stream.done) return;
+  const n = pcm.length / 4, buf = ctx.createBuffer(2, n, 44100);
+  const dv = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+  const L = buf.getChannelData(0), R = buf.getChannelData(1);
+  for (let i = 0; i < n; i++) { L[i] = dv.getInt16(i * 4, true) / 32768; R[i] = dv.getInt16(i * 4 + 2, true) / 32768; }
+  const now = ctx.currentTime;
+  if (stream.playAt === null) { stream.playAt = now + 0.05; stream.firstSoundMs = Math.round(performance.now() - stream.startedAt + 50); }
+  const late = now > stream.playAt;
+  if (late) { stream.late++; stream.playAt = now + 0.02; }
+  const s = ctx.createBufferSource(); s.buffer = buf; s.connect(ctx.destination); s.start(stream.playAt);
+  stream.sources.push(s);
+  stream.playAt += n / 44100;
+  stream.arrivals.push(Math.round(performance.now() - stream.startedAt));
+  $("#streamstate", sc).textContent = `${stream.via}: chunk ${index + 1}/${stream.info.count} arrived at ${stream.arrivals.at(-1)} ms; first sound after ${stream.firstSoundMs} ms; late chunks ${stream.late}; buffered ahead ${(stream.playAt - ctx.currentTime).toFixed(1)} s`;
+  if (index + 1 === stream.info.count) {
+    stream.done = true;
+    report("stream-done", { via: stream.via, id: stream.id, firstSoundMs: stream.firstSoundMs, lateChunks: stream.late, arrivalsMs: stream.arrivals, chunkSeconds: stream.info.chunkSeconds, pace: stream.info.pace });
+  }
+}
+$("#streamws", sc).onclick = async () => {
+  await ensureAudio(); stopStream();
+  stream = { id: nextStreamId++, startedAt: performance.now() };
+  ws.send(JSON.stringify({ type: "stream", id: stream.id, seconds: 60, chunkSeconds: 2, pace: 3 }));
+};
+$("#streamhttp", sc).onclick = async () => {
+  await ensureAudio(); stopStream();
+  const id = nextStreamId++;
+  stream = { id, startedAt: performance.now() };
+  streamBegin({ id, count: 30, chunkSeconds: 2, pace: 3 }, "http");
+  const my = stream;
+  httpAbort = new AbortController();
+  const reads = [];
+  try {
+    const res = await fetch(`/stream?seconds=60&chunkSeconds=2&pace=3`, { signal: httpAbort.signal });
+    const reader = res.body.getReader();
+    const chunkBytes = 2 * 44100 * 4;
+    let pending = new Uint8Array(0), index = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done || stream !== my) break;
+      reads.push([Math.round(performance.now() - my.startedAt), value.length]);
+      const joined = new Uint8Array(pending.length + value.length); joined.set(pending); joined.set(value, pending.length); pending = joined;
+      while (pending.length >= chunkBytes) { onStreamChunk(pending.subarray(0, chunkBytes), index++, id); pending = pending.slice(chunkBytes); }
+    }
+  } catch (e) { if (e.name !== "AbortError") throw e; }
+  report("http-reads", { id, reads: reads.slice(0, 200), totalReads: reads.length });
+};
+function stopStream() {
+  if (stream?.sources) for (const s of stream.sources) try { s.stop(); } catch {}
+  if (ws?.readyState === 1) ws.send(JSON.stringify({ type: "stream-stop" }));
+  httpAbort?.abort(); httpAbort = null;
+  stream = null;
+}
+$("#streamstop", sc).onclick = stopStream;
+
+// ── listening sets ──
+async function loadSets() {
+  const sets = await (await fetch("/api/sets")).json();
+  for (const set of sets) addTab(set.id, set.manifest.title, renderSet(set));
+}
+function renderSet({ id, manifest, answers }) {
+  const el = document.createElement("div");
+  const saved = answers?.answers ?? {};
+  const state = structuredClone(saved);
+  const head = document.createElement("section"); head.className = "card";
+  head.innerHTML = `<h2></h2><p class="muted"></p><div class="row"><button class="primary">Save answers</button><span class="saved status"></span></div>`;
+  $("h2", head).textContent = manifest.title;
+  $("p", head).textContent = manifest.instructions;
+  const savedEl = $(".saved", head);
+  savedEl.textContent = answers ? `last saved ${answers.savedAt}` : "not saved yet";
+  let timer;
+  const save = async () => {
+    const r = await fetch("/api/answers", { method: "POST", body: JSON.stringify({ set: id, answers: state }) });
+    savedEl.innerHTML = r.ok ? `<span class="ok">saved ${new Date().toLocaleTimeString()}</span>` : `<span class="bad">save failed: ${r.status}</span>`;
+  };
+  const changed = () => { clearTimeout(timer); savedEl.textContent = "unsaved changes"; timer = setTimeout(save, 800); };
+  $("button", head).onclick = save;
+  el.append(head);
+  for (const c of manifest.cases) {
+    const box = document.createElement("div"); box.className = "case";
+    box.innerHTML = `<h3></h3><p class="muted"></p><div class="files"></div>`;
+    $("h3", box).textContent = c.title;
+    $("p", box).textContent = c.note ?? ""; if (!c.note) $("p", box).remove();
+    for (const f of c.files) {
+      const d = document.createElement("div"); d.className = "file";
+      d.innerHTML = `<b></b><audio controls preload="none"></audio>`;
+      $("b", d).textContent = f.label;
+      $("audio", d).src = `/listen/${id}/${f.path}`;
+      $("audio", d).addEventListener("play", (e) => { for (const a of document.querySelectorAll("audio")) if (a !== e.target) a.pause(); });
+      $(".files", box).append(d);
+    }
+    const a = (state[c.id] ??= {});
+    for (const q of c.questions ?? []) {
+      const fs = document.createElement("fieldset");
+      fs.innerHTML = `<legend></legend>`;
+      $("legend", fs).textContent = q.text;
+      const options = q.options === "$labels" ? c.files.map((f) => f.label) : q.options;
+      for (const o of options) {
+        const l = document.createElement("label"); l.className = "opt";
+        const r = document.createElement("input"); r.type = "radio"; r.name = `${id}/${c.id}/${q.id}`; r.value = o; r.checked = a[q.id] === o;
+        r.onchange = () => { a[q.id] = o; changed(); };
+        l.append(r, document.createTextNode(o)); fs.append(l);
+      }
+      box.append(fs);
+    }
+    const ta = document.createElement("textarea"); ta.placeholder = "Notes (optional)"; ta.value = a.notes ?? "";
+    ta.oninput = () => { a.notes = ta.value; changed(); };
+    box.append(ta);
+    el.append(box);
+  }
+  return el;
+}
+loadSets().then(() => show(location.hash.slice(1) || "sound"));
+</script>
+</body>
+</html>
