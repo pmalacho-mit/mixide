@@ -7,7 +7,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { closeSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync, watch, writeFileSync } from "node:fs";
+import { closeSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync, unlinkSync, watch, writeFileSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { acceptWebSocket, type Socket } from "./ws.ts";
@@ -209,8 +209,117 @@ async function runMix(file: string): Promise<any> {
   return result;
 }
 
-const watchers: ReturnType<typeof watch>[] = [];
+// ── clients: pages (the visualizer) and editors (the extension) ─────────────
+//
+// Every client says who it is with {type:"hello", role:"page"|"editor"}. A page shows one file
+// ({type:"subscribe", file}); an editor follows several ({type:"watch", files}). Both get a
+// {type:"run"} for each of their files after every save. The engine routes between them:
+//   editor -> pages:  select {file,line,col}, play {...}, stop
+//   page -> editor:   reveal {file,line,col}, playhead {file,t,playing}
+// A page that has sound enabled says {type:"audio", enabled:true}; play goes to the one used last.
+interface Client { role: "page" | "editor"; files: Set<string>; audio: boolean; active: number; name?: string }
+const client = (s: Socket): Client => s.state as unknown as Client;
+const editors = () => [...sockets].filter((s) => client(s).role === "editor");
+const pages = () => [...sockets].filter((s) => client(s).role === "page");
+const send = (s: Socket, msg: object) => s.send(JSON.stringify(msg));
+
+function watchedFiles(): Set<string> {
+  const out = new Set<string>();
+  for (const s of sockets) for (const f of client(s).files) out.add(f);
+  return out;
+}
+
 const pendingRuns = new Map<string, ReturnType<typeof setTimeout>>();
+/** Run a file (debounced) and send the result to everyone following it. */
+function rerun(f: string, delay = 150) {
+  clearTimeout(pendingRuns.get(f));
+  pendingRuns.set(f, setTimeout(async () => {
+    const result = await runMix(f);
+    for (const s of sockets) if (client(s).files.has(f)) send(s, { type: "run", file: f, result });
+  }, delay));
+}
+
+/** The most recently active socket of a list. */
+const latest = (list: Socket[]) => list.sort((a, b) => client(b).active - client(a).active)[0];
+
+/** Reveal a place in the editor: through a connected extension, else the editor's remote CLI. */
+function reveal(loc: { file: string; line?: number; col?: number }): { ok: boolean; via?: string; error?: string } {
+  const abs = inside(ROOT, String(loc.file ?? ""));
+  if (!abs) return { ok: false, error: "bad file" };
+  const ed = latest(editors());
+  if (ed) {
+    send(ed, { type: "reveal", file: relative(ROOT, abs), line: loc.line ?? 1, col: loc.col ?? 1 });
+    return { ok: true, via: "editor" };
+  }
+  // The editor's remote CLI talks to the browser tab; it can be slow, so do not wait for it.
+  const child = spawn("codium", ["--reuse-window", "--goto", `${abs}:${loc.line ?? 1}:${loc.col ?? 1}`], { cwd: ROOT, detached: true, stdio: "ignore" });
+  child.on("error", () => {});
+  child.unref();
+  return { ok: true, via: "cli" };
+}
+
+async function onMessage(s: Socket, text: string) {
+  let msg: any;
+  try { msg = JSON.parse(text); } catch { return; }
+  const c = client(s);
+  switch (msg.type) {
+    case "hello":
+      if (msg.role === "editor" || msg.role === "page") c.role = msg.role;
+      if (typeof msg.name === "string") c.name = msg.name;
+      c.active = Date.now();
+      return;
+    case "subscribe":   // a page: one file
+      if (typeof msg.file !== "string") return;
+      c.files = new Set([msg.file]);
+      send(s, { type: "run", file: msg.file, result: await runMix(msg.file) });
+      return;
+    case "watch": {     // an editor: the mix files it has open
+      if (!Array.isArray(msg.files)) return;
+      const files = msg.files.filter((f: unknown): f is string => typeof f === "string");
+      const added = files.filter((f: string) => !c.files.has(f));
+      c.files = new Set(files);
+      for (const f of added) send(s, { type: "run", file: f, result: await runMix(f) });
+      return;
+    }
+    case "run":         // run now (a file outside mixes/ and examples/, which nothing watches)
+      if (typeof msg.file === "string") rerun(msg.file, 0);
+      return;
+    case "select":      // the editor's cursor: pages highlight what was made there
+      for (const p of pages()) send(p, { type: "select", file: msg.file, line: msg.line, col: msg.col });
+      return;
+    case "reveal":
+      send(s, { type: "reveal-result", ...reveal(msg) });
+      return;
+    case "play": {      // the editor asks the visualizer tab to play
+      const player = latest(pages().filter((p) => client(p).audio));
+      if (!player) {
+        send(s, { type: "play-result", id: msg.id, ok: false, error: "no visualizer tab has sound enabled: open the Mirror and click it once" });
+        return;
+      }
+      send(player, { ...msg, type: "play" });
+      send(s, { type: "play-result", id: msg.id, ok: true });
+      return;
+    }
+    case "stop":
+      for (const p of pages()) send(p, { type: "stop" });
+      return;
+    case "playhead":    // a page's playhead, for the editor
+      for (const e of editors()) send(e, { ...msg, type: "playhead" });
+      return;
+    case "audio":
+      c.audio = msg.enabled !== false;
+      c.active = Date.now();
+      return;
+    case "focus":
+      c.active = Date.now();
+      return;
+    case "ping":
+      send(s, { type: "pong", t: msg.t });
+      return;
+  }
+}
+
+const watchers: ReturnType<typeof watch>[] = [];
 function watchMixes() {
   for (const d of [...MIX_DIRS, "songs"]) {
     const dir = join(ROOT, d);
@@ -222,15 +331,7 @@ function watchMixes() {
         if (d === "songs") { broadcast({ type: "songs-changed" }); return; }
         if (!file.endsWith(".ts")) return;
         // Re-run every file someone is looking at (a helper change can affect all of them).
-        const subscribed = new Set<string>();
-        for (const s of sockets) if (typeof s.state.file === "string") subscribed.add(s.state.file);
-        for (const f of subscribed) {
-          clearTimeout(pendingRuns.get(f));
-          pendingRuns.set(f, setTimeout(async () => {
-            const result = await runMix(f);
-            for (const s of sockets) if (s.state.file === f) s.send(JSON.stringify({ type: "run", file: f, result }));
-          }, 150));
-        }
+        for (const f of watchedFiles()) rerun(f);
         broadcast({ type: "mixes-changed" });
       }));
     } catch (e) {
@@ -241,20 +342,48 @@ function watchMixes() {
 
 // ── rendering ────────────────────────────────────────────────────────────────
 
-/** Render a timeline (from a RunResult, or posted directly) to a cached WAV; returns its URL. */
-async function render(req: { file?: string; export?: string; nodeId?: number; preview?: string; timeline?: any; songs?: any; from?: number; to?: number; stretcher?: string }) {
+/** Run a file again, also resolving node `id` to a timeline (any node: a ruler, an intermediate step). */
+async function resolveNode(file: string, id: number): Promise<{ timeline?: any; songs?: any; nodes?: any[]; error?: string }> {
+  const abs = inside(ROOT, file);
+  if (!abs || !existsSync(abs)) return { error: `no such mix file: ${file}` };
+  const args = [join(ROOT, "packages/engine/src/cli.ts"), "eval", ...(file.startsWith("examples/") ? ["--synthetic"] : []), "--resolve", String(id), file];
+  const r = await run(process.execPath, args, { label: `resolve node ${id} of ${file}`, timeoutMs: 20000 });
+  let result: any;
+  try { result = JSON.parse(r.stdout); } catch { return { error: (r.stderr.trim() || "eval printed no result").slice(-2000) }; }
+  const timeline = result.resolved?.[id];
+  if (!timeline) return { error: result.diagnostics?.find((d: any) => d.severity === "error")?.message ?? `node ${id} could not be resolved` };
+  return { timeline, songs: result.songs, nodes: result.nodes };
+}
+
+/** Render a timeline (from a RunResult, or posted directly) to a cached WAV; returns its URL and path. */
+async function render(req: { file?: string; export?: string; nodeId?: number; preview?: string; timeline?: any; songs?: any; nodes?: any[]; from?: number; to?: number; stretcher?: string }) {
   let runResult: any;
+  if (req.file && req.nodeId !== undefined && !req.timeline) {
+    // An export's or preview's node renders from the run; any other node is resolved on its own first.
+    let base = lastGood.get(req.file) ?? (await runMix(req.file));
+    if (!base.ok && base.lastGood) base = base.lastGood;
+    const known = base.ok && [...(base.exports ?? []), ...(base.previews ?? [])].some((x: any) => x.nodeId === req.nodeId);
+    if (!known) {
+      const r = await resolveNode(req.file, req.nodeId);
+      if (r.error) return { error: r.error };
+      req = { ...req, nodeId: undefined, timeline: r.timeline, songs: r.songs, nodes: r.nodes };
+    }
+  }
   if (req.timeline) {
-    runResult = { version: 1, file: "(posted)", ok: true, nodes: [], diagnostics: [], previews: [], songs: req.songs ?? {}, exports: [{ name: "default", nodeId: 0, loc: { file: "", line: 0, col: 0 }, timeline: req.timeline }] };
+    // nodes (when known) let the renderer's errors name the call's file:line:col
+    runResult = { version: 1, file: req.file ?? "(posted)", ok: true, nodes: req.nodes ?? [], diagnostics: [], previews: [], songs: req.songs ?? {}, exports: [{ name: "default", nodeId: 0, loc: { file: "", line: 0, col: 0 }, timeline: req.timeline }] };
   } else if (req.file) {
     runResult = lastGood.get(req.file) ?? (await runMix(req.file));
     if (!runResult.ok && !runResult.lastGood) return { error: runResult.error?.message ?? "the mix file did not run" };
     if (!runResult.ok) runResult = runResult.lastGood;
   } else return { error: "nothing to render" };
+  const synthetic = Object.keys(runResult.songs ?? {}).filter((p) => p.startsWith("synthetic:"));
+  if (synthetic.length)
+    return { error: `${req.file ?? "this mix"} uses invented songs (${synthetic.map((p) => p.slice(10)).join(", ")}), declared with \`declare const\` and stood in by synthetic tracks so that it runs and draws. They have no audio, so it cannot be played: import songs from songs/ to hear it.` };
   const pick = { export: req.export, nodeId: req.nodeId, preview: req.preview };
   const key = createHash("sha256").update(JSON.stringify({ runResult: { songs: runResult.songs, exports: runResult.exports, previews: runResult.previews }, pick, from: req.from, to: req.to, stretcher: req.stretcher })).digest("hex").slice(0, 24);
   const out = join(RENDERS, key + ".wav");
-  if (existsSync(out)) return { url: `/api/renders/${key}.wav`, cached: true };
+  if (existsSync(out)) return { url: `/api/renders/${key}.wav`, path: out, cached: true };
   const input = join(RENDERS, key + ".run.json");
   writeFileSync(input, JSON.stringify(runResult));
   const args = ["-m", "mixide_render", input, "-o", out];
@@ -266,7 +395,7 @@ async function render(req: { file?: string; export?: string; nodeId?: number; pr
   if (req.stretcher) args.push("--stretcher", req.stretcher);
   const r = await run(PY, args, { label: `render ${req.file ?? "timeline"}`, timeoutMs: 600000, env: { PYTHONPATH: join(ROOT, "packages/render") } });
   if (r.code !== 0 || !existsSync(out)) return { error: (r.stderr.trim() || r.stdout.trim() || "render failed").split("\n").slice(-6).join("\n") };
-  return { url: `/api/renders/${key}.wav`, ms: r.ms };
+  return { url: `/api/renders/${key}.wav`, path: out, ms: r.ms };
 }
 
 // ── the server ───────────────────────────────────────────────────────────────
@@ -337,14 +466,14 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
   if ((m = /^\/api\/renders\/([0-9a-f]+)\.wav$/.exec(p))) return sendFile(req, res, join(RENDERS, m[1] + ".wav"));
   if (p === "/api/reveal" && req.method === "POST") {
-    const b = await body(req);
-    const abs = inside(ROOT, String(b.file ?? ""));
-    if (!abs) return json(res, 400, { error: "bad file" });
-    // The editor's remote CLI talks to the browser tab; it can be slow, so do not wait for it.
-    const child = spawn("codium", ["--reuse-window", "--goto", `${abs}:${b.line ?? 1}:${b.col ?? 1}`], { cwd: ROOT, detached: true, stdio: "ignore" });
-    child.on("error", () => {});
-    child.unref();
-    return json(res, 200, { ok: true });
+    const r = reveal(await body(req));
+    return json(res, r.ok ? 200 : 400, r);
+  }
+  if (p === "/api/health") {
+    return json(res, 200, {
+      engine: "mixide", version: 1, root: ROOT, cache: CACHE, pid: process.pid, port: PORT, startedAt: STARTED,
+      clients: { editors: editors().length, pages: pages().length, sound: pages().filter((s) => client(s).audio).length },
+    });
   }
   if (p === "/api/overrides") {
     const file = join(ROOT, "mixide.overrides.json");
@@ -380,25 +509,46 @@ export function serve(port = Number(process.env.MIXIDE_ENGINE_PORT ?? process.en
   server.on("upgrade", (req, socket) => {
     if (!req.url?.startsWith("/ws")) return socket.destroy();
     acceptWebSocket(req, socket, {
-      open: (s) => { sockets.add(s); s.send(JSON.stringify({ type: "hello", id: s.id })); },
-      close: (s) => sockets.delete(s),
-      message: async (s, text) => {
-        let msg: any;
-        try { msg = JSON.parse(text); } catch { return; }
-        if (msg.type === "subscribe" && typeof msg.file === "string") {
-          s.state.file = msg.file;
-          s.send(JSON.stringify({ type: "run", file: msg.file, result: await runMix(msg.file) }));
-        }
-        if (msg.type === "ping") s.send(JSON.stringify({ type: "pong", t: msg.t }));
+      open: (s) => {
+        Object.assign(s.state, { role: "page", files: new Set(), audio: false, active: 0 } satisfies Client);
+        sockets.add(s);
+        send(s, { type: "hello", id: s.id, root: ROOT, version: 1 });
       },
+      close: (s) => sockets.delete(s),
+      message: (s, text) => { onMessage(s, text).catch((e) => console.error(`ws message: ${e?.stack ?? e}`)); },
     });
   });
   watchMixes();
+  PORT = port;
   server.listen(port, "0.0.0.0", () => {
     console.log(`mixide engine on 0.0.0.0:${port}`);
     console.log(`open http://${process.env.DESOLATE_DEV_HOSTNAME ?? "localhost"}:${port}`);
+    writeLock(port);
   });
   return server;
+}
+
+// ── the lock file: how the extension finds the engine for this repository ───
+//
+// $MIXIDE_CACHE/engine-<hash of the repository path>.json: { pid, port, root, startedAt }.
+// Removed on a clean exit; a stale one (dead pid) is ignored by readers.
+let PORT = 0;
+const STARTED = new Date().toISOString();
+export const lockPath = (root = ROOT) => join(CACHE, `engine-${createHash("sha256").update(root).digest("hex").slice(0, 12)}.json`);
+
+function writeLock(port: number) {
+  const file = lockPath();
+  try {
+    writeFileSync(file, JSON.stringify({ pid: process.pid, port, root: ROOT, startedAt: STARTED }) + "\n");
+  } catch (e) {
+    console.error(`cannot write ${file}: ${e}`);
+    return;
+  }
+  const remove = () => {
+    try { if (readJson(file).pid === process.pid) unlinkSync(file); } catch {}
+  };
+  process.on("exit", remove);
+  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(sig, () => { remove(); process.exit(0); });
 }
 
 if (import.meta.main) serve();

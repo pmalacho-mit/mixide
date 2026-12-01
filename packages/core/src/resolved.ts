@@ -28,6 +28,8 @@ export interface RunResult {
   readonly previews: readonly PreviewJSON[];
   /** The songs used, by file path (relative to the repository root). */
   readonly songs: Readonly<Record<string, SongRef>>;
+  /** Timelines of other nodes, by id, when the run was asked for them (`eval --resolve <ids>`). */
+  readonly resolved?: Readonly<Record<number, Timeline>>;
 }
 
 export interface Diagnostic {
@@ -53,6 +55,8 @@ export interface MarkerJSON {
   readonly of: number;
   readonly at: { readonly beat: number } | "start" | "end";
   readonly label?: string;
+  /** Where it falls in its song file, in seconds, when its node plays one song's audio there. For display. */
+  readonly songTime?: number;
 }
 export type LengthJSON = { readonly unit: "bars" | "beats" | "seconds"; readonly value: number };
 export type PointJSON = MarkerJSON | LengthJSON;

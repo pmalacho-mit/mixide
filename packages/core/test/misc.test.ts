@@ -71,11 +71,12 @@ test("the run as JSON: every node, references as ids, markers as MarkerJSON, pre
   assert.equal(file.path, "songs/steady.mp3");
   assert.equal(slice.name, "ruler");
   assert.equal(slice.of, 1);
-  assert.deepEqual(slice.from, { of: 1, at: { beat: 32 }, label: "bar 9" });
-  assert.deepEqual(kf.at, { of: 2, at: { beat: 4 }, label: "bar 2" });
+  // songTime: where the marker falls in the song file (120 BPM from 0 s: bar 9 at 16 s, the ruler's bar 2 at 18 s).
+  assert.deepEqual(slice.from, { of: 1, at: { beat: 32 }, label: "bar 9", songTime: 16 });
+  assert.deepEqual(kf.at, { of: 2, at: { beat: 4 }, label: "bar 2", songTime: 18 });
   assert.equal(kf.control, "gain");
   assert.equal(stem.keep, "drums");
-  assert.deepEqual(startAt.at, { of: 2, at: "start" });
+  assert.deepEqual(startAt.at, { of: 2, at: "start", songTime: 16 });
   assert.deepEqual(par.layers, [3, 5]);
   assert.equal(prev.name, "both");
   assert.deepEqual(run.songs["songs/steady.mp3"], { hash: "synthetic", seconds: 64, bpm: 120, key: "C", camelot: "8B" });

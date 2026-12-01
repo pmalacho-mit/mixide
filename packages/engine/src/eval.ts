@@ -29,6 +29,7 @@ import {
 } from "../../core/src/index.ts";
 import type { Diagnostic, ExportJSON, RunResult } from "../../core/src/resolved.ts";
 import { installHooks } from "./hook/index.ts";
+import { lint } from "./lint.ts";
 import { redetectFromCache } from "./hook/songs.ts";
 import { ENGINE_SRC, rootDir } from "./paths.ts";
 
@@ -39,6 +40,8 @@ export interface EvalOptions {
    * (core/src/synthetic.ts). Their song paths are "synthetic:<name>".
    */
   readonly synthetic?: boolean;
+  /** Node ids to resolve to timelines as well (any node, played or not): RunResult.resolved. */
+  readonly resolve?: readonly number[];
 }
 
 /** The mix file's absolute path: as given, else relative to the working directory, else to the root. */
@@ -190,6 +193,33 @@ export async function evalFile(file: string, opts: EvalOptions = {}): Promise<Ru
   mark("names");
   const parts = collectRun(names);
   mark("nodes");
+  // Timelines for nodes asked for by id (playing a ruler or an intermediate step).
+  const resolved: Record<number, ReturnType<typeof resolve>> = {};
+  for (const id of opts.resolve ?? []) {
+    const rec = session.nodes.find((r) => r.node.id === id);
+    if (!rec) {
+      diagnostics.push({ severity: "error", message: `--resolve ${id}: this run made no node ${id} (it made ${session.nodes.length})`, code: "no-such-node" });
+      continue;
+    }
+    if (!isPlayable(rec.value)) {
+      diagnostics.push({ severity: "error", message: `--resolve ${id}: node ${id} (${rec.node.kind}) is not playable`, loc: rec.node.loc, nodeId: id, code: "not-playable" });
+      continue;
+    }
+    try {
+      resolved[id] = resolve(rec.value);
+    } catch (e) {
+      diagnostics.push(diagnosticOf(e, { loc: rec.node.loc, nodeId: id }));
+    }
+  }
+  // The engine's own warnings (stretch, off-bar slices, layers out of tempo or phase).
+  if (!error) {
+    try {
+      diagnostics.push(...lint({ nodes: parts.nodes, exports, previews: parts.previews, songs: parts.songs }));
+    } catch (e) {
+      diagnostics.push({ severity: "warning", message: `the engine's checks failed: ${e instanceof Error ? e.message : String(e)}`, code: "internal" });
+    }
+  }
+  mark("lint");
   if (process.env.MIXIDE_TIMING) {
     const steps = marks.slice(1).map(([w, t], i) => `${w} ${(t - marks[i][1]).toFixed(1)} ms`);
     process.stderr.write(`eval timing (since process start ${performance.now().toFixed(0)} ms): ${steps.join(", ")}\n`);
@@ -208,6 +238,7 @@ export async function evalFile(file: string, opts: EvalOptions = {}): Promise<Ru
     exports,
     previews: parts.previews,
     songs: parts.songs,
+    ...(opts.resolve?.length ? { resolved } : {}),
   };
 }
 

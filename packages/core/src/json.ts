@@ -7,11 +7,38 @@ import type { Diagnostic, MarkerJSON, NodeJSON, PreviewJSON, SongRef } from "./r
 import { MixError } from "./errors.ts";
 import { type NodeRecord, session } from "./session.ts";
 import { resolve } from "./timeline.ts";
-import { type Impl, isImpl, isMarker, isSource, songDataOf, songsOf } from "./values.ts";
+import { I, type Impl, isImpl, isMarker, isSource, songDataOf, songsOf, uTotal } from "./values.ts";
+
+/**
+ * Where a marker falls in its song file, in seconds, when its value plays one song's audio there
+ * (not in silence added by extend, and never for a Mix). For hints and hovers: `bar(73)` -> 153.4.
+ */
+function songTimeOf(m: Marker): number | undefined {
+  const v = m.of as unknown as Impl;
+  if (!isSource(v)) return undefined;
+  const s = v[I].s;
+  const u = m.at === "start" ? s.uStart : m.at === "end" ? uTotal(v) : m.at.beat;
+  const eps = 1e-9;
+  const segs = s.segs.filter((g) => g.song && g.map && u >= g.u0 - eps && u <= g.u1 + eps);
+  // On a boundary between two stretches, the one that starts there (the end marker: the last one).
+  const seg = segs.find((g) => u < g.u1 - eps) ?? segs[segs.length - 1];
+  if (!seg?.map) return undefined;
+  const t = seg.map.at(u);
+  return Number.isFinite(t) ? Math.round(t * 1e6) / 1e6 : undefined;
+}
 
 export function markerJSON(m: Marker): MarkerJSON {
   const of = (m.of as unknown as Impl).node.id;
-  return m.label === undefined ? { of, at: m.at } : { of, at: m.at, label: m.label };
+  const out: { of: number; at: Marker["at"]; label?: string; songTime?: number } = { of, at: m.at };
+  if (m.label !== undefined) out.label = m.label;
+  let songTime: number | undefined;
+  try {
+    songTime = songTimeOf(m);
+  } catch {
+    songTime = undefined;
+  }
+  if (songTime !== undefined) out.songTime = songTime;
+  return out;
 }
 
 /** Any field of a node, as JSON: values and nodes become ids, markers MarkerJSON. */
